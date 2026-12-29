@@ -55,9 +55,10 @@ const server = http.createServer((req, res) => {
     }
     const ext = path.extname(filePath).toLowerCase();
     const contentType = MIME[ext] || 'application/octet-stream';
+    const isCodeAsset = ['.html', '.css', '.js', '.mjs', '.json'].includes(ext);
     res.writeHead(200, {
       'Content-Type': contentType,
-      'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=3600',
+      'Cache-Control': isCodeAsset ? 'no-cache, no-store, must-revalidate' : 'public, max-age=3600',
       'X-Content-Type-Options': 'nosniff'
     });
     fs.createReadStream(filePath).pipe(res);
