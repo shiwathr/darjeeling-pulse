@@ -1,0 +1,237 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures:
+//
+// Collection: junctions
+// Document ID: {junctionId} (lowercase alphanumeric slug with hyphens, max 80 chars)
+// Fields:
+//   - id: string (required, immutable, 1-80 chars, matches ^[a-z0-9-]+$ and junctionId) - slug identifier
+//   - name: string (required, immutable, 1-80 chars) - display name of junction
+//   - view: string (required, immutable, enum: 'town' | 'district') - map view scope
+//   - lat: number (required, immutable, -90..90) - latitude
+//   - lng: number (required, immutable, -180..180) - longitude
+//   - elevation: number (optional, immutable, -500..9000) - elevation in meters
+//   - status: string (required, enum: 'smooth' | 'slow' | 'jam' | 'blocked') - current traffic condition
+//   - reporters: int (required, == 1 on create, 1..1000000, +0 or +1 on update) - cumulative reporter count
+//   - alt: string (required, immutable, 0-200 chars) - alternate route or description
+//   - ownerUid: string (required, immutable, 1-128 chars, == request.auth.uid on create) - creator UID
+//   - updatedAt: int (required, > 0, within +/- 5m of request.time on create, monotonic & <= +5m on update) - epoch ms timestamp
+//
+// Collection: reports
+// Document ID: {reportId} (Firestore auto-generated ID)
+// Fields:
+//   - nodeId: string (required, immutable, 1-80 chars, matches ^[a-z0-9-]+$, must reference existing /junctions/{nodeId} on create) - target junction slug
+//   - nodeName: string (required, immutable, 1-80 chars) - target junction display name
+//   - status: string (required, immutable, enum: 'smooth' | 'slow' | 'jam' | 'blocked') - reported status
+//   - hazard: string (required, immutable, 0-60 chars) - hazard tag/label
+//   - note: string (required, immutable, 0-200 chars) - community note
+//   - authorName: string (required, immutable, 1-60 chars) - display name of contributor
+//   - authorUid: string (required, immutable, 1-128 chars, == request.auth.uid on create) - contributor UID
+//   - createdAt: int (required, immutable, > 0, within +/- 5m of request.time on create) - epoch ms timestamp
+//   - votes: int (required, == 1 on create, >= 1, +1 only by non-author on confirm update) - confirmation count
+//   - resolved: bool (required, == false on create; any signed-in user may resolve false->true, only author may reopen true->false) - resolution state
+//   - lat: number (optional, immutable, -90..90) - optional latitude (must pair with lng)
+//   - lng: number (optional, immutable, -180..180) - optional longitude (must pair with lat)
+//
+// No PII (emails, phone numbers, addresses) is stored in either collection.
+// Public read (get, list) is explicitly required for /junctions and /reports
+// so the community traffic map and feed render immediately without a login wall.
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isValidTrafficStatus(status) {
+      return status is string && status in ['smooth', 'slow', 'jam', 'blocked'];
+    }
+
+    function isValidJunctionView(view) {
+      return view is string && view in ['town', 'district'];
+    }
+
+    function isValidJunctionSlug(slug) {
+      return slug is string
+        && slug.size() >= 1
+        && slug.size() <= 80
+        && slug.matches('^[a-z0-9-]+$');
+    }
+
+    function isValidLat(lat) {
+      return lat is number && lat >= -90 && lat <= 90;
+    }
+
+    function isValidLng(lng) {
+      return lng is number && lng >= -180 && lng <= 180;
+    }
+
+    function isRecentEpochMs(ts) {
+      return ts is int
+        && ts >= request.time.toMillis() - 300000
+        && ts <= request.time.toMillis() + 300000;
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function isNonEmptyBoundedString(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isBoundedString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update)
+    // ===============================================================
+
+    function isValidJunction(data) {
+      let requiredFields = [
+        'id', 'name', 'view', 'lat', 'lng',
+        'status', 'reporters', 'alt', 'ownerUid', 'updatedAt'
+      ];
+      let allowedFields = [
+        'id', 'name', 'view', 'lat', 'lng', 'elevation',
+        'status', 'reporters', 'alt', 'ownerUid', 'updatedAt'
+      ];
+
+      return hasRequiredFields(data, requiredFields)
+        && hasOnlyAllowedFields(data, allowedFields)
+        && isValidJunctionSlug(data.id)
+        && isNonEmptyBoundedString(data.name, 80)
+        && isValidJunctionView(data.view)
+        && isValidLat(data.lat)
+        && isValidLng(data.lng)
+        && (!('elevation' in data) || (data.elevation is number && data.elevation >= -500 && data.elevation <= 9000))
+        && isValidTrafficStatus(data.status)
+        && data.reporters is int && data.reporters >= 1 && data.reporters <= 1000000
+        && isBoundedString(data.alt, 200)
+        && isNonEmptyBoundedString(data.ownerUid, 128)
+        && data.updatedAt is int && data.updatedAt > 0;
+    }
+
+    function isValidJunctionUpdate() {
+      let allowedChangedFields = ['status', 'reporters', 'updatedAt'];
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowedChangedFields)
+        && isValidTrafficStatus(request.resource.data.status)
+        && request.resource.data.reporters is int
+        && request.resource.data.reporters >= resource.data.reporters
+        && request.resource.data.reporters <= resource.data.reporters + 1
+        && request.resource.data.updatedAt is int
+        && request.resource.data.updatedAt >= resource.data.updatedAt
+        && request.resource.data.updatedAt <= request.time.toMillis() + 300000;
+    }
+
+    function isValidReport(data) {
+      let requiredFields = [
+        'nodeId', 'nodeName', 'status', 'hazard', 'note',
+        'authorName', 'authorUid', 'createdAt', 'votes', 'resolved'
+      ];
+      let allowedFields = [
+        'nodeId', 'nodeName', 'status', 'hazard', 'note',
+        'authorName', 'authorUid', 'createdAt', 'votes', 'resolved',
+        'lat', 'lng'
+      ];
+
+      return hasRequiredFields(data, requiredFields)
+        && hasOnlyAllowedFields(data, allowedFields)
+        && isValidJunctionSlug(data.nodeId)
+        && isNonEmptyBoundedString(data.nodeName, 80)
+        && isValidTrafficStatus(data.status)
+        && isBoundedString(data.hazard, 60)
+        && isBoundedString(data.note, 200)
+        && isNonEmptyBoundedString(data.authorName, 60)
+        && isNonEmptyBoundedString(data.authorUid, 128)
+        && data.createdAt is int && data.createdAt > 0
+        && data.votes is int && data.votes >= 1
+        && data.resolved is bool
+        && (('lat' in data) == ('lng' in data))
+        && (!('lat' in data) || isValidLat(data.lat))
+        && (!('lng' in data) || isValidLng(data.lng));
+    }
+
+    function isConfirmReportUpdate() {
+      return request.auth.uid != resource.data.authorUid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votes'])
+        && request.resource.data.votes is int
+        && request.resource.data.votes == resource.data.votes + 1;
+    }
+
+    function isResolveReportUpdate() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['resolved'])
+        && request.resource.data.resolved is bool
+        && (
+          (resource.data.resolved == false && request.resource.data.resolved == true)
+          || (resource.data.resolved == true
+              && request.resource.data.resolved == false
+              && resource.data.authorUid == request.auth.uid)
+        );
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Public-read community traffic junctions
+    match /junctions/{junctionId} {
+      allow read: if true;
+
+      allow create: if isAuthenticated()
+        && isValidJunction(request.resource.data)
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.id == junctionId
+        && request.resource.data.reporters == 1
+        && isRecentEpochMs(request.resource.data.updatedAt);
+
+      allow update: if isAuthenticated()
+        && isValidJunction(request.resource.data)
+        && isValidJunctionUpdate();
+
+      allow delete: if isAuthenticated()
+        && resource.data.ownerUid == request.auth.uid;
+    }
+
+    // Public-read community traffic reports
+    match /reports/{reportId} {
+      allow read: if true;
+
+      allow create: if isAuthenticated()
+        && isValidReport(request.resource.data)
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.votes == 1
+        && request.resource.data.resolved == false
+        && isRecentEpochMs(request.resource.data.createdAt)
+        && exists(/databases/$(database)/documents/junctions/$(request.resource.data.nodeId));
+
+      allow update: if isAuthenticated()
+        && isValidReport(request.resource.data)
+        && (isConfirmReportUpdate() || isResolveReportUpdate());
+
+      allow delete: if isAuthenticated()
+        && resource.data.authorUid == request.auth.uid;
+    }
+
+    // Default deny all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

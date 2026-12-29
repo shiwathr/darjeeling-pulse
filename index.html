@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>Darjeeling Pulse — Open-Source Traffic Tracker &amp; Contributor</title>
+  <meta name="description" content="Community-powered, 100% open-source traffic tracker for Darjeeling town, NH-110, Kurseong, Mirik, and Siliguri using OpenStreetMap, OpenTopoMap, Open-Meteo, and OSRM." />
+  <meta name="theme-color" content="#14532d" />
+  <link rel="manifest" href="./manifest.json" />
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet (MIT License) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">D</span>
+        <div>
+          <h1 class="brand-title">Darjeeling Pulse</h1>
+          <span class="brand-subtitle">Open-source hill traffic &amp; community reports</span>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="btn-open-report" class="btn btn-primary" type="button">+ Report</button>
+        <button id="btn-auth" class="btn btn-ghost" type="button">
+          <span id="auth-avatar" class="avatar-dot" hidden>C</span>
+          <span id="auth-label">Sign in</span>
+        </button>
+      </div>
+    </div>
+
+    <nav class="nav-tabs" aria-label="Primary sections">
+      <div class="container" style="display:flex;gap:4px;">
+        <button class="nav-tab active" data-tab="map" type="button">Live Map &amp; Feed</button>
+        <button class="nav-tab" data-tab="contribute" type="button">Contribute &amp; Leaderboard</button>
+        <button class="nav-tab" data-tab="opensource" type="button">Open Source &amp; Data</button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="container main-content">
+    <!-- TAB 1: LIVE MAP & FEED -->
+    <section id="tab-map" class="tab-panel active stack-md" aria-label="Live map and community feed">
+      <!-- Status Summary Bar -->
+      <div class="status-bar">
+        <div class="stat-group" aria-live="polite">
+          <span class="stat-item"><strong id="stat-smooth" class="stat-smooth">0</strong>smooth</span>
+          <span class="stat-item"><strong id="stat-slow" class="stat-slow">0</strong>slow / jam</span>
+          <span class="stat-item"><strong id="stat-blocked" class="stat-blocked">0</strong>blocked</span>
+          <span class="stat-item"><strong id="stat-reports" class="stat-total">0</strong>confirmations</span>
+        </div>
+
+        <div class="weather-chip" title="Live weather from Open-Meteo (free open-source API)">
+          <span id="weather-icon" aria-hidden="true">🌤</span>
+          <strong id="weather-temp">--°C</strong>
+          <span id="weather-risk" class="weather-risk risk-clear">Loading...</span>
+        </div>
+      </div>
+
+      <!-- Map Card -->
+      <div class="card">
+        <div class="map-toolbar">
+          <div class="segmented" role="group" aria-label="Map region">
+            <button id="btn-view-town" class="active" type="button">Town</button>
+            <button id="btn-view-district" type="button">District</button>
+            <button id="btn-view-all" type="button">All</button>
+          </div>
+
+          <div class="toolbar-controls">
+            <button id="btn-toggle-routes" class="btn btn-soft btn-sm" type="button">Routes: ON</button>
+            <button id="btn-auto-detect" class="btn btn-ghost btn-sm" type="button">Auto Probe: OFF</button>
+            <button id="btn-fullscreen" class="btn btn-ghost btn-sm" type="button">⛶ Full</button>
+          </div>
+        </div>
+
+        <div id="map-wrapper" class="map-wrapper">
+          <div id="map" role="application" aria-label="Interactive OpenStreetMap traffic map of Darjeeling"></div>
+
+          <button id="btn-exit-fullscreen" class="btn btn-dark exit-fullscreen-btn" type="button">✕ Exit</button>
+
+          <div class="map-legend" aria-hidden="true">
+            <span class="legend-dot dot-smooth">Smooth</span>
+            <span class="legend-dot dot-slow">Slow</span>
+            <span class="legend-dot dot-jam">Jam</span>
+            <span class="legend-dot dot-blocked">Blocked</span>
+          </div>
+
+          <aside id="node-detail" class="node-detail" aria-live="polite">
+            <div class="detail-top">
+              <div>
+                <span id="detail-badge" class="badge badge-smooth">Smooth</span>
+                <h2 id="detail-name" class="detail-name">Junction</h2>
+                <p id="detail-meta" class="detail-meta">0 m · 0 reporters</p>
+              </div>
+              <button id="btn-close-detail" class="icon-close" type="button" aria-label="Close detail">✕</button>
+            </div>
+            <div class="detail-alt">
+              <span class="detail-alt-label">Alternative Route / Hill Note</span>
+              <span id="detail-alt">--</span>
+            </div>
+            <div class="detail-actions">
+              <button id="btn-detail-report" class="btn btn-primary btn-block" type="button">Update Status</button>
+              <a id="btn-detail-osm" class="btn btn-ghost" href="https://www.openstreetmap.org" target="_blank" rel="noopener noreferrer" title="Open in OpenStreetMap">OSM ↗</a>
+            </div>
+          </aside>
+        </div>
+      </div>
+
+      <!-- Corridor Status Strip -->
+      <div id="corridor-grid" class="corridor-grid" aria-label="Major road corridors"></div>
+
+      <!-- Community Feed Card -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Community Updates</h2>
+            <p id="feed-summary" style="margin:2px 0 0;font-size:11px;color:var(--text-faint);">0 updates</p>
+          </div>
+          <div class="filter-row" id="status-filters" role="group" aria-label="Filter updates by status">
+            <button class="filter-pill active" data-filter="all" type="button">All</button>
+            <button class="filter-pill" data-filter="smooth" type="button">Smooth</button>
+            <button class="filter-pill" data-filter="slow" type="button">Slow</button>
+            <button class="filter-pill" data-filter="jam" type="button">Jam</button>
+            <button class="filter-pill" data-filter="blocked" type="button">Blocked</button>
+          </div>
+        </div>
+        <div id="feed-list" class="feed-list"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: CONTRIBUTE & LEADERBOARD -->
+    <section id="tab-contribute" class="tab-panel stack-md" aria-label="Contributor hub and leaderboard">
+      <div class="card card-pad">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;">
+          <div>
+            <h2 class="card-title" style="font-size:15px;">Multi-Elevation Weather &amp; Fog Watch</h2>
+            <p style="margin:3px 0 0;font-size:12px;color:var(--text-muted);">Live readings from Open-Meteo across the Darjeeling hill gradient.</p>
+          </div>
+          <button id="btn-refresh-weather" class="btn btn-soft btn-sm" type="button">Refresh Weather</button>
+        </div>
+        <div id="weather-grid" class="weather-grid" style="margin-top:12px;"></div>
+      </div>
+
+      <div class="grid-2">
+        <!-- Propose New Junction -->
+        <div class="card card-pad">
+          <h2 class="card-title" style="font-size:15px;margin-bottom:4px;">Propose a New Junction</h2>
+          <p style="margin:0 0 14px;font-size:12px;color:var(--text-muted);line-height:1.45;">
+            Know a bottleneck missing from the map? Add it locally to the map immediately and include it in your GeoJSON export for the open repository.
+          </p>
+          <form id="propose-node-form">
+            <div class="field">
+              <label for="new-node-name">Junction / Landmark Name</label>
+              <input id="new-node-name" class="input" type="text" required maxlength="48" placeholder="e.g., Dali Monastery Crossing" />
+            </div>
+            <div class="grid-2" style="gap:8px;">
+              <div class="field">
+                <label for="new-node-view">Map View</label>
+                <select id="new-node-view" class="select">
+                  <option value="town">Town</option>
+                  <option value="district">District</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="new-node-elev">Elevation (m)</label>
+                <input id="new-node-elev" class="input" type="number" min="50" max="3600" placeholder="2042" />
+              </div>
+            </div>
+            <div class="grid-2" style="gap:8px;">
+              <div class="field">
+                <label for="new-node-lat">Latitude</label>
+                <input id="new-node-lat" class="input" type="number" step="0.0001" required placeholder="27.0335" />
+              </div>
+              <div class="field">
+                <label for="new-node-lng">Longitude</label>
+                <input id="new-node-lng" class="input" type="number" step="0.0001" required placeholder="88.2570" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="new-node-alt">Alternative Route / Bypass Tip</label>
+              <input id="new-node-alt" class="input" type="text" maxlength="140" placeholder="e.g., Use lower Cart Rd lane during DHR crossing." />
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Add Junction to Map</button>
+          </form>
+        </div>
+
+        <!-- Contributor Leaderboard -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" style="font-size:15px;">Top Contributors</h2>
+              <p style="margin:2px 0 0;font-size:11px;color:var(--text-faint);">Ranked by live updates &amp; community confirmations</p>
+            </div>
+          </div>
+          <div id="leaderboard-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: OPEN SOURCE & DATA -->
+    <section id="tab-opensource" class="tab-panel stack-md" aria-label="Open source resources and data export">
+      <div class="card card-pad">
+        <h2 class="card-title" style="font-size:15px;margin-bottom:4px;">Export Open Traffic Dataset</h2>
+        <p style="margin:0 0 14px;font-size:12px;color:var(--text-muted);line-height:1.45;">
+          All junction coordinates and community traffic reports can be exported freely in open formats for QGIS, geojson.io, research, or GitHub Pull Requests.
+        </p>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          <button id="btn-export-geojson" class="btn btn-primary" type="button">Download GeoJSON</button>
+          <button id="btn-export-json" class="btn btn-soft" type="button">Download JSON</button>
+          <button id="btn-export-csv" class="btn btn-soft" type="button">Download CSV</button>
+          <button id="btn-copy-geojson" class="btn btn-ghost" type="button">Copy GeoJSON</button>
+          <button id="btn-reset-cache" class="btn btn-ghost" type="button">Reset Local Data</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title" style="font-size:15px;">Open Source Stack (Zero API Keys Required)</h2>
+        </div>
+        <div id="os-resources-list"></div>
+      </div>
+
+      <div class="card card-pad">
+        <h2 class="card-title" style="font-size:15px;margin-bottom:6px;">How to Contribute</h2>
+        <ol style="margin:0;padding-left:18px;font-size:13px;color:var(--text-muted);line-height:1.65;">
+          <li>Submit real-time traffic, fog, landslide, or DHR toy-train crossing updates from the <strong>Live Map</strong> tab.</li>
+          <li>Confirm accurate updates with <strong>👍</strong> or mark cleared jams as <strong>Resolved</strong> to keep ETAs reliable.</li>
+          <li>Add missing junctions on the <strong>Contribute</strong> tab, export <code>darjeeling-traffic.geojson</code>, and submit a PR to <code>data/nodes.geojson</code>.</li>
+          <li>Host your own fork free on GitHub Pages, Cloudflare Pages, Netlify, or Vercel — no backend or paid keys required.</li>
+        </ol>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    Darjeeling Pulse · MIT License · Maps © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> &amp; <a href="https://opentopomap.org" target="_blank" rel="noopener noreferrer">OpenTopoMap</a> · Weather by <a href="https://open-meteo.com" target="_blank" rel="noopener noreferrer">Open-Meteo</a> · Routing by <a href="https://project-osrm.org" target="_blank" rel="noopener noreferrer">OSRM</a>
+  </footer>
+
+  <!-- Report Modal -->
+  <div id="report-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="report-modal-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="report-modal-title" class="modal-title">Report Live Traffic</h2>
+        <button id="btn-close-report" class="icon-close" type="button" aria-label="Close modal">✕</button>
+      </div>
+
+      <form id="report-form">
+        <div class="field">
+          <label for="report-node">Location / Junction</label>
+          <select id="report-node" class="select" required></select>
+        </div>
+
+        <div class="field">
+          <label>Current Traffic Status</label>
+          <div class="status-grid">
+            <label class="status-option">
+              <input type="radio" name="status" value="smooth" checked />
+              <span class="opt-smooth">● Smooth</span>
+            </label>
+            <label class="status-option">
+              <input type="radio" name="status" value="slow" />
+              <span class="opt-slow">● Slow</span>
+            </label>
+            <label class="status-option">
+              <input type="radio" name="status" value="jam" />
+              <span class="opt-jam">● Heavy Jam</span>
+            </label>
+            <label class="status-option">
+              <input type="radio" name="status" value="blocked" />
+              <span class="opt-blocked">● Blocked / Fog</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="gps-box">
+          <div>
+            <p class="gps-box-title">Live GPS Coordinates (Optional)</p>
+            <p id="gps-status-text" class="gps-box-sub">Attach your exact coordinates</p>
+          </div>
+          <button id="btn-capture-gps" class="btn btn-dark btn-sm" type="button">📍 Use GPS</button>
+        </div>
+
+        <div class="field">
+          <label for="report-hazard">Hill Hazard Tag (Optional)</label>
+          <select id="report-hazard" class="select">
+            <option value="">None (Standard traffic)</option>
+            <option value="Dense Fog">Dense Fog / Low Visibility</option>
+            <option value="Landslide">Landslide / Road Repair</option>
+            <option value="DHR Toy Train">DHR Toy Train Crossing</option>
+            <option value="School/Tourist Rush">School / Tourist Rush</option>
+            <option value="Parking Full">Parking Full</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="report-note">Short Note (Optional)</label>
+          <input id="report-note" class="input" type="text" maxlength="140" placeholder="e.g., School bus queue, light fog, taxi stand full..." />
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block">Submit Live Report</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Google Sign-In Modal -->
+  <div id="auth-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+    <div class="modal" style="max-width:390px;">
+      <div class="modal-header">
+        <h2 id="auth-modal-title" class="modal-title">Sign in with Google</h2>
+        <button id="btn-close-auth" class="icon-close" type="button" aria-label="Close modal">✕</button>
+      </div>
+      <p style="margin:0 0 14px;font-size:12px;color:var(--text-muted);line-height:1.5;">
+        Sign in with your Google Account to publish live traffic reports, confirm jams, and add missing junctions to the shared community map.
+      </p>
+      <button id="btn-google-signin" type="button" class="btn btn-soft btn-block" style="gap:10px;background:#fff;border-color:var(--border-strong);color:var(--text);">
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
+          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
+          <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
+          <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
+        </svg>
+        <span>Continue with Google</span>
+      </button>
+      <p id="auth-error" style="display:none;margin:10px 0 0;font-size:12px;color:var(--blocked);line-height:1.45;"></p>
+      <a id="auth-browser-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-block" style="display:none;margin-top:10px;text-decoration:none;">
+        Open in Browser to Sign In ↗
+      </a>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./firebase-sync.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

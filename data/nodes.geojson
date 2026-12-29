@@ -1,0 +1,24 @@
+{
+  "type": "FeatureCollection",
+  "name": "darjeeling_traffic_junctions",
+  "metadata": {
+    "source": "Darjeeling Pulse (Open Source)",
+    "license": "ODbL-1.0 / CC0-1.0",
+    "region": "Darjeeling District, West Bengal, India"
+  },
+  "features": [
+    { "type": "Feature", "properties": { "id": "chowk-bazaar", "name": "Chowk Bazaar", "view": "town", "elevation_m": 2042, "alternative_route": "Take HD Lama Rd or Gandhi Rd bypass to avoid the taxi stand bottleneck." }, "geometry": { "type": "Point", "coordinates": [88.2660, 27.0439] } },
+    { "type": "Feature", "properties": { "id": "clubside", "name": "Clubside Junction", "view": "town", "elevation_m": 2060, "alternative_route": "Use Judge Bazaar Rd if heading toward Mall Road or Observatory Hill." }, "geometry": { "type": "Point", "coordinates": [88.2683, 27.0413] } },
+    { "type": "Feature", "properties": { "id": "hill-cart-darj", "name": "Darjeeling Station (NH-110)", "view": "town", "elevation_m": 2076, "alternative_route": "Continue via Laden La Rd during school dispersal hours." }, "geometry": { "type": "Point", "coordinates": [88.2627, 27.0375] } },
+    { "type": "Feature", "properties": { "id": "kakjhora", "name": "Kakjhora / Railway Crossing", "view": "town", "elevation_m": 2110, "alternative_route": "Allow 5–10 min buffer if the DHR Toy Train is passing through." }, "geometry": { "type": "Point", "coordinates": [88.2572, 27.0308] } },
+    { "type": "Feature", "properties": { "id": "batasia-loop", "name": "Batasia Loop", "view": "town", "elevation_m": 2190, "alternative_route": "Tourist bus queue likely; use Jorebunglow upper lane if possible." }, "geometry": { "type": "Point", "coordinates": [88.2484, 27.0185] } },
+    { "type": "Feature", "properties": { "id": "ghoom", "name": "Ghoom / Jorebunglow", "view": "town", "elevation_m": 2258, "alternative_route": "Dense fog/congestion reported. Consider Lebong Cart Rd or Sukhiapokhri link." }, "geometry": { "type": "Point", "coordinates": [88.2471, 27.0086] } },
+    { "type": "Feature", "properties": { "id": "lebong", "name": "Lebong Cart Rd", "view": "town", "elevation_m": 1850, "alternative_route": "Steady flow toward Ginger & St. Joseph’s; watch narrow bends." }, "geometry": { "type": "Point", "coordinates": [88.2692, 27.0586] } },
+    { "type": "Feature", "properties": { "id": "sonada", "name": "Sonada Bazaar", "view": "district", "elevation_m": 1995, "alternative_route": "Clear on NH-110; watch for light mist near the monastery curve." }, "geometry": { "type": "Point", "coordinates": [88.2647, 26.9585] } },
+    { "type": "Feature", "properties": { "id": "kurseong", "name": "Kurseong Town", "view": "district", "elevation_m": 1458, "alternative_route": "Heavy town traffic; use Rohini Rd or Pankhabari Rd for Siliguri." }, "geometry": { "type": "Point", "coordinates": [88.2789, 26.8821] } },
+    { "type": "Feature", "properties": { "id": "tindharia", "name": "Tindharia Workshop", "view": "district", "elevation_m": 860, "alternative_route": "Good road surface; watch for hairpin bends descending toward Sukna." }, "geometry": { "type": "Point", "coordinates": [88.3340, 26.8543] } },
+    { "type": "Feature", "properties": { "id": "siliguri", "name": "Siliguri / NJP Junction", "view": "district", "elevation_m": 122, "alternative_route": "Standard flow toward Matigara and Sukna checkpost." }, "geometry": { "type": "Point", "coordinates": [88.3953, 26.7271] } },
+    { "type": "Feature", "properties": { "id": "mirik", "name": "Mirik Lake Rd", "view": "district", "elevation_m": 1495, "alternative_route": "Good scenic alternative to Darjeeling via Sukhiapokhri." }, "geometry": { "type": "Point", "coordinates": [88.1870, 26.8906] } },
+    { "type": "Feature", "properties": { "id": "sukhiapokhri", "name": "Sukhiapokhri", "view": "district", "elevation_m": 2195, "alternative_route": "Mild fog near the border crossing; keep fog lamps on." }, "geometry": { "type": "Point", "coordinates": [88.1656, 27.0044] } }
+  ]
+}

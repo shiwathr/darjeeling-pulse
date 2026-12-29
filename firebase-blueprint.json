@@ -1,0 +1,53 @@
+{
+  "entities": {
+    "Junction": {
+      "title": "Junction",
+      "description": "A monitored Darjeeling town or district traffic junction or landmark.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80, "pattern": "^[a-z0-9-]+$" },
+        "name": { "type": "string", "maxLength": 80 },
+        "view": { "type": "string", "enum": ["town", "district"] },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "elevation": { "type": "number" },
+        "status": { "type": "string", "enum": ["smooth", "slow", "jam", "blocked"] },
+        "reporters": { "type": "number" },
+        "alt": { "type": "string", "maxLength": 200 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "name", "view", "lat", "lng", "status", "reporters", "alt", "ownerUid", "updatedAt"]
+    },
+    "TrafficReport": {
+      "title": "TrafficReport",
+      "description": "A community-submitted live traffic, fog, landslide, or DHR crossing report.",
+      "type": "object",
+      "properties": {
+        "nodeId": { "type": "string", "maxLength": 80 },
+        "nodeName": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["smooth", "slow", "jam", "blocked"] },
+        "hazard": { "type": "string", "maxLength": 60 },
+        "note": { "type": "string", "maxLength": 200 },
+        "authorName": { "type": "string", "maxLength": 60 },
+        "authorUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "number" },
+        "votes": { "type": "number" },
+        "resolved": { "type": "boolean" },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" }
+      },
+      "required": ["nodeId", "nodeName", "status", "hazard", "note", "authorName", "authorUid", "createdAt", "votes", "resolved"]
+    }
+  },
+  "firestore": {
+    "/junctions/{junctionId}": {
+      "schema": "Junction",
+      "description": "Community-monitored Darjeeling traffic junctions (public read, authenticated write)."
+    },
+    "/reports/{reportId}": {
+      "schema": "TrafficReport",
+      "description": "Live traffic updates submitted by authenticated Google Sign-In contributors."
+    }
+  }
+}
