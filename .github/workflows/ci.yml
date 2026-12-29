@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [release/**, main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Syntax check JavaScript files
+        run: npm run check
+
+      - name: Validate JSON files
+        run: |
+          jq empty manifest.json
+          jq empty package.json
+          jq empty firebase-blueprint.json
+          jq empty data/nodes.geojson
+          jq empty data/routes.geojson
+
+      - name: Run automated hardening tests
+        run: npm test
