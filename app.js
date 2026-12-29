@@ -213,6 +213,30 @@
     }
   }
 
+  async function loadBundledRoadGeometries() {
+    try {
+      const res = await fetch('./data/routes.geojson');
+      if (!res.ok) return;
+      const fc = await res.json();
+      if (!Array.isArray(fc?.features)) return;
+      let loaded = 0;
+      fc.features.forEach((ft) => {
+        const key = ft?.properties?.key;
+        const coords = ft?.geometry?.coordinates;
+        if (key && Array.isArray(coords) && coords.length >= 2) {
+          roadGeomCache[key] = coords.map(([lng, lat]) => [lat, lng]);
+          loaded++;
+        }
+      });
+      if (loaded > 0) {
+        saveRoadGeomCache();
+        if (showRoutes) renderMapOverlays();
+      }
+    } catch (err) {
+      console.warn('Could not load bundled road geometries:', err?.message || err);
+    }
+  }
+
   function saveRoadGeomCache() {
     try {
       localStorage.setItem(ROAD_GEOM_CACHE_KEY, JSON.stringify(roadGeomCache));
@@ -223,6 +247,29 @@
 
   function getSegmentKey(idA, idB) {
     return `${idA}__${idB}`;
+  }
+
+  function haversineKm(lat1, lng1, lat2, lng2) {
+    const toRad = (v) => (v * Math.PI) / 180;
+    const R = 6371;
+    const dLat = toRad(lat2 - lat1);
+    const dLng = toRad(lng2 - lng1);
+    const a = Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function findNearestNode(lat, lng) {
+    let best = nodes[0];
+    let bestDist = Infinity;
+    nodes.forEach((n) => {
+      const d = haversineKm(lat, lng, n.lat, n.lng);
+      if (d < bestDist) {
+        bestDist = d;
+        best = n;
+      }
+    });
+    return { node: best, distanceKm: bestDist };
   }
 
   async function fetchRoadSegmentGeometry(nodeA, nodeB) {
@@ -237,7 +284,6 @@
       const data = await res.json();
       const coords = data?.routes?.[0]?.geometry?.coordinates;
       if (Array.isArray(coords) && coords.length >= 2) {
-        // Convert GeoJSON [lng, lat] to Leaflet [lat, lng]
         roadGeomCache[key] = coords.map(([lng, lat]) => [lat, lng]);
         saveRoadGeomCache();
         if (showRoutes) renderMapOverlays();
@@ -270,7 +316,6 @@
     const missing = getUniqueCorridorSegments().filter((s) => !roadGeomCache[s.key] && !roadGeomInFlight.has(s.key));
     if (missing.length === 0) return;
 
-    // Polite concurrency of 3 so OSRM public server responds quickly without throttling
     const queue = [...missing];
     const workerCount = Math.min(3, queue.length);
     for (let i = 0; i < workerCount; i++) {
@@ -290,47 +335,76 @@
 
     if (showRoutes) {
       const segments = getUniqueCorridorSegments();
-      // Trigger lazy fetch of real curved road geometries if not cached yet
       ensureRoadGeometriesLoaded();
 
-      // Render smooth segments underneath jammed/blocked segments so bottlenecks stay on top
+      // Render smooth segments underneath slow/jam/blocked segments so jams always pop on top
       segments.sort((x, y) => {
         const rx = STATUS_META[getWorstStatus([x.a.id, x.b.id])]?.rank || 0;
         const ry = STATUS_META[getWorstStatus([y.a.id, y.b.id])]?.rank || 0;
         return rx - ry;
       });
 
+      // ONLY draw real road-snapped curved geometries (never draw straight point-to-point lines)
       segments.forEach(({ a, b, key }) => {
         const geom = roadGeomCache[key];
-        const isSnapped = Array.isArray(geom) && geom.length >= 2;
-        const coords = isSnapped ? geom : [[a.lat, a.lng], [b.lat, b.lng]];
+        if (!Array.isArray(geom) || geom.length < 2) return;
+
         const segStatus = getWorstStatus([a.id, b.id]);
         const meta = STATUS_META[segStatus] || STATUS_META.smooth;
 
-        // Subtle white casing underneath snapped road lines for crisp contrast over map tiles
-        if (isSnapped) {
-          L.polyline(coords, {
-            color: '#ffffff',
-            weight: 8,
-            opacity: 0.85,
-            lineCap: 'round',
-            lineJoin: 'round',
-            interactive: false
-          }).addTo(routesLayer);
-        }
-
-        L.polyline(coords, {
-          color: meta.color,
-          weight: isSnapped ? 5 : 3,
-          opacity: isSnapped ? 0.92 : 0.45,
+        // Crisp white road casing underneath so the traffic color pops on OSM & OpenTopoMap
+        L.polyline(geom, {
+          color: '#ffffff',
+          weight: 9,
+          opacity: 0.85,
           lineCap: 'round',
           lineJoin: 'round',
-          dashArray: !isSnapped ? '4, 7' : (segStatus === 'blocked' ? '8, 7' : null)
+          interactive: false
+        }).addTo(routesLayer);
+
+        // Actual colored road status overlay
+        L.polyline(geom, {
+          color: meta.color,
+          weight: 5.5,
+          opacity: 0.94,
+          lineCap: 'round',
+          lineJoin: 'round',
+          dashArray: segStatus === 'blocked' ? '8, 7' : null
         })
-          .bindTooltip(`${a.name} ↔ ${b.name} · ${meta.label}${isSnapped ? '' : ' (loading road...)'}`, { sticky: true })
+          .bindTooltip(`${a.name} ↔ ${b.name} · ${meta.label}`, { sticky: true })
           .addTo(routesLayer);
       });
     }
+
+    // Live GPS-pinned traffic jam overlays from community reports
+    reports.forEach((r) => {
+      if (r.resolved) return;
+      if (typeof r.lat !== 'number' || typeof r.lng !== 'number') return;
+      const meta = STATUS_META[r.status] || STATUS_META.smooth;
+
+      // Soft road-zone halo at reporter's exact GPS coordinates
+      L.circle([r.lat, r.lng], {
+        radius: r.status === 'blocked' ? 140 : r.status === 'jam' ? 110 : 75,
+        color: meta.color,
+        fillColor: meta.color,
+        fillOpacity: 0.28,
+        weight: 2,
+        opacity: 0.8
+      })
+        .bindTooltip(`GPS Report · ${meta.label}: ${r.note || r.nodeName} (${r.author || 'Contributor'})`)
+        .addTo(routesLayer);
+
+      // Exact live GPS pin dot
+      L.circleMarker([r.lat, r.lng], {
+        radius: 6,
+        color: '#ffffff',
+        fillColor: meta.color,
+        fillOpacity: 1,
+        weight: 2
+      })
+        .bindPopup(`<strong>${esc(meta.label)}</strong><br>${esc(r.note || r.nodeName)}<br><small>GPS: ${r.lat.toFixed(4)}, ${r.lng.toFixed(4)} · ${esc(r.author || 'Contributor')}</small>`)
+        .addTo(markersLayer);
+    });
 
     const visibleNodes = currentView === 'all'
       ? nodes
@@ -751,19 +825,39 @@
     }, 5000);
   }
 
-  function openReportModal(selectedId) {
+  function openReportModal(selectedId, presetGPS = null) {
     const select = document.getElementById('report-node');
     select.innerHTML = nodes.map((n) =>
       `<option value="${esc(n.id)}" ${n.id === selectedId ? 'selected' : ''}>${esc(n.name)} (${n.view === 'town' ? 'Town' : 'District'})</option>`
     ).join('');
-    capturedGPS = null;
-    document.getElementById('gps-status-text').textContent = 'Attach your exact coordinates';
-    document.getElementById('btn-capture-gps').textContent = '📍 Use GPS';
+    capturedGPS = presetGPS;
+    const statusEl = document.getElementById('gps-status-text');
+    const gpsBtn = document.getElementById('btn-capture-gps');
+    if (presetGPS) {
+      statusEl.textContent = `Live GPS pinned: ${presetGPS.lat.toFixed(5)}, ${presetGPS.lng.toFixed(5)}`;
+      gpsBtn.textContent = '✓ GPS Ready';
+    } else {
+      statusEl.textContent = 'Attach your exact coordinates';
+      gpsBtn.textContent = '📍 Use GPS';
+    }
     document.getElementById('report-modal').classList.add('open');
   }
 
   function closeReportModal() {
     document.getElementById('report-modal').classList.remove('open');
+  }
+
+  function pinUserLocationOnMap(lat, lng) {
+    if (!map) return;
+    if (userLocationMarker) map.removeLayer(userLocationMarker);
+    userLocationMarker = L.circleMarker([lat, lng], {
+      radius: 8,
+      color: '#0284c7',
+      fillColor: '#38bdf8',
+      fillOpacity: 0.95,
+      weight: 3
+    }).addTo(map).bindPopup('Your live GPS location');
+    map.setView([lat, lng], 14, { animate: true });
   }
 
   function captureGPS() {
@@ -779,20 +873,16 @@
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         capturedGPS = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        statusEl.textContent = `Pinned: ${capturedGPS.lat.toFixed(5)}, ${capturedGPS.lng.toFixed(5)}`;
+        const nearest = findNearestNode(capturedGPS.lat, capturedGPS.lng);
+        if (nearest.node) {
+          const select = document.getElementById('report-node');
+          if (select) select.value = nearest.node.id;
+        }
+        statusEl.textContent = `Pinned: ${capturedGPS.lat.toFixed(5)}, ${capturedGPS.lng.toFixed(5)}${nearest.node ? ` · Near ${nearest.node.name}` : ''}`;
         btn.disabled = false;
         btn.textContent = '✓ GPS Ready';
-        if (map) {
-          if (userLocationMarker) map.removeLayer(userLocationMarker);
-          userLocationMarker = L.circleMarker([capturedGPS.lat, capturedGPS.lng], {
-            radius: 8,
-            color: '#0284c7',
-            fillColor: '#38bdf8',
-            fillOpacity: 0.9,
-            weight: 3
-          }).addTo(map).bindPopup('Your live GPS location');
-        }
-        showToast('Live GPS attached.');
+        pinUserLocationOnMap(capturedGPS.lat, capturedGPS.lng);
+        showToast('Live GPS attached & nearest road selected.');
       },
       () => {
         btn.disabled = false;
@@ -800,6 +890,41 @@
         statusEl.textContent = 'Location permission denied or unavailable.';
       },
       { enableHighAccuracy: true, timeout: 8000 }
+    );
+  }
+
+  function reportAtLiveGPS() {
+    const toolbarBtn = document.getElementById('btn-gps-report');
+    if (!navigator.geolocation) {
+      showToast('GPS not available — choose a junction instead.');
+      openReportModal();
+      return;
+    }
+    if (toolbarBtn) {
+      toolbarBtn.disabled = true;
+      toolbarBtn.textContent = 'Locating...';
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const gps = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        const nearest = findNearestNode(gps.lat, gps.lng);
+        if (toolbarBtn) {
+          toolbarBtn.disabled = false;
+          toolbarBtn.textContent = '📍 Report at GPS';
+        }
+        pinUserLocationOnMap(gps.lat, gps.lng);
+        openReportModal(nearest.node?.id, gps);
+        showToast(nearest.node ? `GPS locked near ${nearest.node.name}` : 'GPS location locked!');
+      },
+      () => {
+        if (toolbarBtn) {
+          toolbarBtn.disabled = false;
+          toolbarBtn.textContent = '📍 Report at GPS';
+        }
+        showToast('Could not read GPS — opening manual report.');
+        openReportModal();
+      },
+      { enableHighAccuracy: true, timeout: 9000 }
     );
   }
 
@@ -898,9 +1023,11 @@
     document.getElementById('btn-view-district').addEventListener('click', () => switchMapView('district'));
     document.getElementById('btn-view-all').addEventListener('click', () => switchMapView('all'));
 
+    document.getElementById('btn-gps-report')?.addEventListener('click', reportAtLiveGPS);
+
     document.getElementById('btn-toggle-routes').addEventListener('click', (e) => {
       showRoutes = !showRoutes;
-      e.currentTarget.textContent = `Routes: ${showRoutes ? 'ON' : 'OFF'}`;
+      e.currentTarget.textContent = `Roads: ${showRoutes ? 'ON' : 'OFF'}`;
       renderMapOverlays();
     });
 
@@ -1144,6 +1271,7 @@
     loadRoadGeomCache();
     updateAuthUI();
     initMap();
+    loadBundledRoadGeometries();
     renderOpenSourceResources();
     renderAll();
     fetchWeather();
