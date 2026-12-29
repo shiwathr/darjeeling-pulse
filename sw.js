@@ -1,6 +1,7 @@
-const CACHE_NAME = 'darjeeling-pulse-shell-v12';
+const CACHE_NAME = 'darjeeling-pulse-shell-v13';
 const STATIC_ASSETS = [
   './',
+  './about.html',
   './manifest.json',
   './assets/pulse-logo-192.png',
   './assets/pulse-logo.png',
