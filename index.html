@@ -2,357 +2,271 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
-  <title>Darjeeling Pulse — Live Traffic Tracker &amp; Contributor</title>
-  <meta name="description" content="Community-powered live traffic, fog, and road condition tracker for Darjeeling town, NH-110, Kurseong, Mirik, and Siliguri." />
-  <meta name="theme-color" content="#14532d" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Darjeeling Pulse — Live Traffic &amp; Jam Avoidance</title>
+  <meta name="description" content="Real-time road traffic, jam avoidance, and live GPS reporting for Darjeeling, Ghoom, Kurseong, Mirik, and Siliguri." />
+  <meta name="theme-color" content="#174a2c" />
   <link rel="manifest" href="./manifest.json" />
 
-  <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700&display=swap" rel="stylesheet" />
 
-  <!-- Map Engine -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 
   <link rel="stylesheet" href="./styles.css" />
 </head>
-<body>
-  <header class="site-header">
-    <div class="container header-inner">
+<body class="state-welcome">
+
+  <!-- WELCOME SCREEN (Full-screen Three.js 3D Darjeeling Hills) -->
+  <section id="welcome-screen" class="welcome-screen" aria-label="Welcome to Darjeeling Pulse">
+    <div id="welcome-3d-host" class="welcome-3d-host"></div>
+    <div class="welcome-vignette" aria-hidden="true"></div>
+
+    <!-- Subtle Top Bar on Welcome -->
+    <header class="welcome-topbar">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true">D</span>
-        <div>
-          <h1 class="brand-title">Darjeeling Pulse</h1>
-          <span class="brand-subtitle">Live hill traffic &amp; community reports</span>
+        <span class="brand-wordmark">Darjeeling Pulse</span>
+      </div>
+      <div class="welcome-weather" id="welcome-weather">
+        <span id="welcome-weather-icon">🌤</span>
+        <span id="welcome-weather-temp">--°C</span>
+      </div>
+    </header>
+
+    <!-- Floating Editorial Glass Welcome Card -->
+    <div class="welcome-content">
+      <div class="welcome-card">
+        <div class="welcome-live-row" aria-live="polite">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span id="welcome-summary">Checking Darjeeling roads…</span>
+        </div>
+
+        <h1 class="welcome-title">Know the jam before the climb.</h1>
+        <p class="welcome-desc">
+          Live road conditions, bypass suggestions, and one-tap GPS jam reporting across Darjeeling, Ghoom, Kurseong, Mirik &amp; Siliguri.
+        </p>
+
+        <div class="welcome-actions">
+          <button id="btn-enter-app" class="btn btn-primary btn-lg" type="button">
+            Open Live Traffic
+          </button>
+          <button id="btn-welcome-gps" class="btn btn-glass btn-lg" type="button">
+            📍 Report Jam (GPS)
+          </button>
+        </div>
+
+        <div class="welcome-status-pills">
+          <span><i class="dot smooth"></i><strong id="w-smooth">0</strong> clear</span>
+          <span><i class="dot slow"></i><strong id="w-slow">0</strong> slow / jam</span>
+          <span><i class="dot blocked"></i><strong id="w-blocked">0</strong> blocked</span>
         </div>
       </div>
 
-      <div class="header-actions">
-        <button id="btn-open-report" class="btn btn-primary" type="button">+ Report</button>
-        <button id="btn-auth" class="btn btn-ghost" type="button">
+      <p class="welcome-hint">Drag anywhere to explore the 3D hills</p>
+    </div>
+  </section>
+
+  <!-- TRACKER APP SCREEN (Focused Map-First Jam Avoidance & Reporting) -->
+  <section id="tracker-screen" class="tracker-screen" aria-label="Live Darjeeling traffic tracker">
+    <!-- Minimal App Topbar -->
+    <header class="app-header">
+      <div class="app-header-left">
+        <button id="btn-back-welcome" class="icon-btn" type="button" title="Back to 3D Welcome" aria-label="Back to 3D Welcome">
+          ←
+        </button>
+        <div class="brand compact">
+          <span class="brand-mark sm" aria-hidden="true">D</span>
+          <span class="brand-wordmark sm">Darjeeling Pulse</span>
+        </div>
+      </div>
+
+      <div class="app-header-right">
+        <div class="weather-pill" id="app-weather-pill">
+          <span id="weather-icon">🌤</span>
+          <strong id="weather-temp">--°C</strong>
+          <span id="weather-risk" class="weather-risk risk-clear">Clear</span>
+        </div>
+
+        <button id="btn-auth" class="btn-auth" type="button">
           <span id="auth-avatar" class="avatar-dot" hidden>C</span>
           <span id="auth-label">Sign in</span>
         </button>
       </div>
-    </div>
+    </header>
 
-    <nav class="nav-tabs" aria-label="Primary sections">
-      <div class="container" style="display:flex;gap:4px;">
-        <button class="nav-tab active" data-tab="map" type="button">Live Map &amp; Feed</button>
-        <button class="nav-tab" data-tab="terrain3d" type="button">3D Relief</button>
-        <button class="nav-tab" data-tab="contribute" type="button">Contribute &amp; Leaderboard</button>
-        <button class="nav-tab" data-tab="opensource" type="button">Data &amp; Export</button>
-      </div>
-    </nav>
-  </header>
+    <!-- Full-Bleed Map Area -->
+    <main class="map-stage">
+      <div id="map" role="application" aria-label="Interactive traffic map of Darjeeling"></div>
 
-  <main class="container main-content">
-    <!-- TAB 1: LIVE MAP & FEED -->
-    <section id="tab-map" class="tab-panel active stack-md" aria-label="Live map and community feed">
-      <!-- Status Summary Bar -->
-      <div class="status-bar">
-        <div class="stat-group" aria-live="polite">
-          <span class="stat-item"><strong id="stat-smooth" class="stat-smooth">0</strong>smooth</span>
-          <span class="stat-item"><strong id="stat-slow" class="stat-slow">0</strong>slow / jam</span>
-          <span class="stat-item"><strong id="stat-blocked" class="stat-blocked">0</strong>blocked</span>
-          <span class="stat-item"><strong id="stat-reports" class="stat-total">0</strong>confirmations</span>
+      <!-- Floating Top Controls (Region + Live Mode) -->
+      <div class="map-float-top">
+        <div class="segmented" role="group" aria-label="Map region">
+          <button id="btn-view-town" class="active" type="button">Town</button>
+          <button id="btn-view-district" type="button">District</button>
+          <button id="btn-view-all" type="button">All</button>
         </div>
 
-        <div class="weather-chip" title="Live Darjeeling weather &amp; fog risk">
-          <span id="weather-icon" aria-hidden="true">🌤</span>
-          <strong id="weather-temp">--°C</strong>
-          <span id="weather-risk" class="weather-risk risk-clear">Loading...</span>
-        </div>
+        <button id="btn-live-drive" class="chip-btn" type="button" title="Watch your live GPS position and speed on the map">
+          <span class="chip-dot"></span>
+          <span id="live-drive-label">Drive GPS</span>
+        </button>
       </div>
 
-      <!-- Map Card -->
-      <div class="card">
-        <div class="map-toolbar">
-          <div class="segmented" role="group" aria-label="Map region">
-            <button id="btn-view-town" class="active" type="button">Town</button>
-            <button id="btn-view-district" type="button">District</button>
-            <button id="btn-view-all" type="button">All</button>
-          </div>
-
-          <div class="toolbar-controls">
-            <button id="btn-gps-report" class="btn btn-primary btn-sm" type="button" title="Report a jam at your live GPS location">📍 Report at GPS</button>
-            <button id="btn-toggle-routes" class="btn btn-soft btn-sm" type="button">Roads: ON</button>
-            <button id="btn-auto-detect" class="btn btn-ghost btn-sm" type="button">Auto Probe: OFF</button>
-            <button id="btn-fullscreen" class="btn btn-ghost btn-sm" type="button">⛶ Full</button>
-          </div>
-        </div>
-
-        <div id="map-wrapper" class="map-wrapper">
-          <div id="map" role="application" aria-label="Interactive traffic map of Darjeeling"></div>
-
-          <button id="btn-exit-fullscreen" class="btn btn-dark exit-fullscreen-btn" type="button">✕ Exit</button>
-
-          <div class="map-legend" aria-hidden="true">
-            <span class="legend-dot dot-smooth">Smooth</span>
-            <span class="legend-dot dot-slow">Slow</span>
-            <span class="legend-dot dot-jam">Jam</span>
-            <span class="legend-dot dot-blocked">Blocked</span>
-          </div>
-
-          <aside id="node-detail" class="node-detail" aria-live="polite">
-            <div class="detail-top">
-              <div>
-                <span id="detail-badge" class="badge badge-smooth">Smooth</span>
-                <h2 id="detail-name" class="detail-name">Junction</h2>
-                <p id="detail-meta" class="detail-meta">0 m · 0 reporters</p>
-              </div>
-              <button id="btn-close-detail" class="icon-close" type="button" aria-label="Close detail">✕</button>
-            </div>
-            <div class="detail-alt">
-              <span class="detail-alt-label">Alternative Route / Hill Note</span>
-              <span id="detail-alt">--</span>
-            </div>
-            <div class="detail-actions" style="grid-template-columns:1fr;">
-              <button id="btn-detail-report" class="btn btn-primary btn-block" type="button">Update Status</button>
-            </div>
-          </aside>
-        </div>
+      <!-- Floating Legend Pill -->
+      <div class="map-legend" aria-hidden="true">
+        <span><i class="dot smooth"></i>Clear</span>
+        <span><i class="dot slow"></i>Slow</span>
+        <span><i class="dot jam"></i>Jam</span>
+        <span><i class="dot blocked"></i>Blocked</span>
       </div>
 
-      <!-- Corridor Status Strip -->
-      <div id="corridor-grid" class="corridor-grid" aria-label="Major road corridors"></div>
+      <!-- Floating Action Buttons (Bottom Right on Map) -->
+      <div class="map-fab-stack">
+        <button id="btn-toggle-drawer" class="fab fab-soft" type="button" aria-label="Show live reports and routes">
+          <span>Updates</span>
+          <span id="drawer-count" class="fab-badge">0</span>
+        </button>
+        <button id="btn-gps-report" class="fab fab-primary" type="button" aria-label="Report a jam using live GPS">
+          📍 Report Jam
+        </button>
+      </div>
 
-      <!-- Community Feed Card -->
-      <div class="card">
-        <div class="card-header">
+      <!-- Junction Detail Popover Card -->
+      <aside id="node-detail" class="node-detail" aria-live="polite">
+        <div class="detail-top">
           <div>
-            <h2 class="card-title">Community Updates</h2>
-            <p id="feed-summary" style="margin:2px 0 0;font-size:11px;color:var(--text-faint);">0 updates</p>
+            <div class="detail-badges">
+              <span id="detail-badge" class="badge badge-smooth">Clear</span>
+              <span id="detail-source" class="source-tag">Estimated</span>
+            </div>
+            <h2 id="detail-name" class="detail-name">Junction</h2>
+            <p id="detail-meta" class="detail-meta">0 m</p>
           </div>
-          <div class="filter-row" id="status-filters" role="group" aria-label="Filter updates by status">
-            <button class="filter-pill active" data-filter="all" type="button">All</button>
-            <button class="filter-pill" data-filter="smooth" type="button">Smooth</button>
-            <button class="filter-pill" data-filter="slow" type="button">Slow</button>
-            <button class="filter-pill" data-filter="jam" type="button">Jam</button>
-            <button class="filter-pill" data-filter="blocked" type="button">Blocked</button>
-          </div>
+          <button id="btn-close-detail" class="icon-close" type="button" aria-label="Close">✕</button>
         </div>
-        <div id="feed-list" class="feed-list"></div>
-      </div>
-    </section>
-
-    <!-- TAB 1B: 3D TERRAIN RELIEF -->
-    <section id="tab-terrain3d" class="tab-panel stack-md" aria-label="3D Himalayan terrain and live traffic relief">
-      <div class="card">
-        <div class="map-toolbar">
-          <div>
-            <h2 class="card-title" style="font-size:17px;">Darjeeling Hills 3D Relief</h2>
-            <p style="margin:2px 0 0;font-size:11.5px;color:var(--text-faint);">Drag to orbit · Scroll to zoom · Click any pin to update traffic</p>
-          </div>
-          <div class="toolbar-controls">
-            <button id="btn-3d-rotate" class="btn btn-soft btn-sm" type="button">Orbit: ON</button>
-            <button id="btn-3d-fog" class="btn btn-soft btn-sm" type="button">Fog: ON</button>
-            <button id="btn-3d-reset" class="btn btn-ghost btn-sm" type="button">Reset View</button>
-          </div>
+        <div class="detail-alt">
+          <span class="detail-alt-label">Avoidance / Bypass</span>
+          <span id="detail-alt">--</span>
         </div>
+        <button id="btn-detail-report" class="btn btn-primary btn-block" type="button">Update This Road</button>
+      </aside>
+    </main>
 
-        <div class="terrain-wrapper">
-          <div id="terrain-canvas-host" role="img" aria-label="Interactive 3D topographic relief map of Darjeeling traffic corridors"></div>
-
-          <div class="terrain-hud">
-            <h3 class="terrain-hud-title">Live Mountain Corridors</h3>
-            <p class="terrain-hud-sub">Road tubes follow real elevation from Siliguri (122 m) up to Ghoom (2,258 m). Color shows current jam status.</p>
-          </div>
-
-          <div id="terrain-tooltip" class="terrain-tooltip" aria-live="polite"></div>
-
-          <div class="map-legend" aria-hidden="true">
-            <span class="legend-dot dot-smooth">Smooth</span>
-            <span class="legend-dot dot-slow">Slow</span>
-            <span class="legend-dot dot-jam">Jam</span>
-            <span class="legend-dot dot-blocked">Blocked</span>
-          </div>
+    <!-- Collapsible Bottom Sheet / Side Drawer (Routes to Avoid + Live Reports) -->
+    <aside id="info-drawer" class="info-drawer" aria-label="Route delays and live updates">
+      <div class="drawer-handle-row">
+        <button id="btn-drawer-grab" class="drawer-grab" type="button" aria-label="Toggle panel">
+          <span class="grab-bar"></span>
+        </button>
+        <div class="drawer-header">
+          <h2 class="drawer-title">Best Routes &amp; Live Reports</h2>
+          <button id="btn-close-drawer" class="icon-close" type="button" aria-label="Close panel">✕</button>
         </div>
-
-        <div id="elevation-profile" class="elevation-strip"></div>
-      </div>
-    </section>
-
-    <!-- TAB 2: CONTRIBUTE & LEADERBOARD -->
-    <section id="tab-contribute" class="tab-panel stack-md" aria-label="Contributor hub and leaderboard">
-      <div class="card card-pad">
-        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;">
-          <div>
-            <h2 class="card-title" style="font-size:15px;">Multi-Elevation Weather &amp; Fog Watch</h2>
-            <p style="margin:3px 0 0;font-size:12px;color:var(--text-muted);">Live readings across the Darjeeling hill gradient.</p>
-          </div>
-          <button id="btn-refresh-weather" class="btn btn-soft btn-sm" type="button">Refresh Weather</button>
-        </div>
-        <div id="weather-grid" class="weather-grid" style="margin-top:12px;"></div>
       </div>
 
-      <div class="grid-2">
-        <!-- Propose New Junction -->
-        <div class="card card-pad">
-          <h2 class="card-title" style="font-size:15px;margin-bottom:4px;">Propose a New Junction</h2>
-          <p style="margin:0 0 14px;font-size:12px;color:var(--text-muted);line-height:1.45;">
-            Know a bottleneck missing from the map? Add it locally to the map immediately and include it in your GeoJSON export for the open repository.
-          </p>
-          <form id="propose-node-form">
-            <div class="field">
-              <label for="new-node-name">Junction / Landmark Name</label>
-              <input id="new-node-name" class="input" type="text" required maxlength="48" placeholder="e.g., Dali Monastery Crossing" />
-            </div>
-            <div class="grid-2" style="gap:8px;">
-              <div class="field">
-                <label for="new-node-view">Map View</label>
-                <select id="new-node-view" class="select">
-                  <option value="town">Town</option>
-                  <option value="district">District</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="new-node-elev">Elevation (m)</label>
-                <input id="new-node-elev" class="input" type="number" min="50" max="3600" placeholder="2042" />
-              </div>
-            </div>
-            <div class="grid-2" style="gap:8px;">
-              <div class="field">
-                <label for="new-node-lat">Latitude</label>
-                <input id="new-node-lat" class="input" type="number" step="0.0001" required placeholder="27.0335" />
-              </div>
-              <div class="field">
-                <label for="new-node-lng">Longitude</label>
-                <input id="new-node-lng" class="input" type="number" step="0.0001" required placeholder="88.2570" />
-              </div>
-            </div>
-            <div class="field">
-              <label for="new-node-alt">Alternative Route / Bypass Tip</label>
-              <input id="new-node-alt" class="input" type="text" maxlength="140" placeholder="e.g., Use lower Cart Rd lane during DHR crossing." />
-            </div>
-            <button type="submit" class="btn btn-primary btn-block">Add Junction to Map</button>
-          </form>
+      <div class="drawer-body">
+        <!-- Route Delay & Bypass Cards -->
+        <div class="drawer-section">
+          <h3 class="section-label">Key Hill Corridors</h3>
+          <div id="corridor-list" class="corridor-list"></div>
         </div>
 
-        <!-- Contributor Leaderboard -->
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title" style="font-size:15px;">Top Contributors</h2>
-              <p style="margin:2px 0 0;font-size:11px;color:var(--text-faint);">Ranked by live updates &amp; community confirmations</p>
+        <!-- Filtered Live Updates -->
+        <div class="drawer-section">
+          <div class="section-row">
+            <h3 class="section-label">Recent Updates</h3>
+            <div class="filter-pills" id="status-filters">
+              <button class="filter-pill active" data-filter="all" type="button">All</button>
+              <button class="filter-pill" data-filter="jam" type="button">Jam</button>
+              <button class="filter-pill" data-filter="blocked" type="button">Blocked</button>
             </div>
           </div>
-          <div id="leaderboard-list"></div>
+          <div id="feed-list" class="feed-list"></div>
         </div>
       </div>
-    </section>
+    </aside>
+  </section>
 
-    <!-- TAB 3: DATA & EXPORT -->
-    <section id="tab-opensource" class="tab-panel stack-md" aria-label="Data export and contribution guide">
-      <div class="card card-pad">
-        <h2 class="card-title" style="font-size:15px;margin-bottom:4px;">Export Traffic Dataset</h2>
-        <p style="margin:0 0 14px;font-size:12px;color:var(--text-muted);line-height:1.45;">
-          Download junction coordinates and community traffic reports in standard formats for mapping, research, or backup.
-        </p>
-        <div style="display:flex;flex-wrap:wrap;gap:8px;">
-          <button id="btn-export-geojson" class="btn btn-primary" type="button">Download GeoJSON</button>
-          <button id="btn-export-json" class="btn btn-soft" type="button">Download JSON</button>
-          <button id="btn-export-csv" class="btn btn-soft" type="button">Download CSV</button>
-          <button id="btn-copy-geojson" class="btn btn-ghost" type="button">Copy GeoJSON</button>
-          <button id="btn-reset-cache" class="btn btn-ghost" type="button">Reset Local Data</button>
-        </div>
-      </div>
-
-      <div class="card card-pad">
-        <h2 class="card-title" style="font-size:15px;margin-bottom:6px;">How to Contribute</h2>
-        <ol style="margin:0;padding-left:18px;font-size:13px;color:var(--text-muted);line-height:1.65;">
-          <li>Submit real-time traffic, fog, landslide, or DHR toy-train crossing updates from the <strong>Live Map</strong> tab or tap <strong>📍 Report at GPS</strong>.</li>
-          <li>Confirm accurate updates with <strong>👍</strong> or mark cleared jams as <strong>Resolved</strong> to keep ETAs reliable.</li>
-          <li>Add missing junctions on the <strong>Contribute</strong> tab so everyone on the road sees them.</li>
-        </ol>
-      </div>
-    </section>
-  </main>
-
-  <footer class="footer">
-    Darjeeling Pulse · Community Traffic &amp; Road Condition Tracker
-  </footer>
-
-  <!-- Report Modal -->
+  <!-- Report Jam Modal -->
   <div id="report-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="report-modal-title">
     <div class="modal">
       <div class="modal-header">
-        <h2 id="report-modal-title" class="modal-title">Report Live Traffic</h2>
-        <button id="btn-close-report" class="icon-close" type="button" aria-label="Close modal">✕</button>
+        <h2 id="report-modal-title" class="modal-title">Report Road Status</h2>
+        <button id="btn-close-report" class="icon-close" type="button" aria-label="Close">✕</button>
       </div>
 
       <form id="report-form">
+        <div class="gps-banner">
+          <div>
+            <p class="gps-title">Live GPS Location</p>
+            <p id="gps-status-text" class="gps-sub">Optional — pin the exact spot of the jam</p>
+          </div>
+          <button id="btn-capture-gps" class="btn btn-soft btn-sm" type="button">Use GPS</button>
+        </div>
+
         <div class="field">
-          <label for="report-node">Location / Junction</label>
+          <label for="report-node">Nearest Road / Junction</label>
           <select id="report-node" class="select" required></select>
         </div>
 
         <div class="field">
-          <label>Current Traffic Status</label>
+          <label>Condition</label>
           <div class="status-grid">
-            <label class="status-option">
+            <label class="status-opt">
               <input type="radio" name="status" value="smooth" checked />
-              <span class="opt-smooth">● Smooth</span>
+              <span class="opt-smooth">● Clear</span>
             </label>
-            <label class="status-option">
+            <label class="status-opt">
               <input type="radio" name="status" value="slow" />
               <span class="opt-slow">● Slow</span>
             </label>
-            <label class="status-option">
+            <label class="status-opt">
               <input type="radio" name="status" value="jam" />
               <span class="opt-jam">● Heavy Jam</span>
             </label>
-            <label class="status-option">
+            <label class="status-opt">
               <input type="radio" name="status" value="blocked" />
-              <span class="opt-blocked">● Blocked / Fog</span>
+              <span class="opt-blocked">● Blocked</span>
             </label>
           </div>
         </div>
 
-        <div class="gps-box">
-          <div>
-            <p class="gps-box-title">Live GPS Coordinates (Optional)</p>
-            <p id="gps-status-text" class="gps-box-sub">Attach your exact coordinates</p>
-          </div>
-          <button id="btn-capture-gps" class="btn btn-dark btn-sm" type="button">📍 Use GPS</button>
-        </div>
-
         <div class="field">
-          <label for="report-hazard">Hill Hazard Tag (Optional)</label>
-          <select id="report-hazard" class="select">
-            <option value="">None (Standard traffic)</option>
-            <option value="Dense Fog">Dense Fog / Low Visibility</option>
-            <option value="Landslide">Landslide / Road Repair</option>
-            <option value="DHR Toy Train">DHR Toy Train Crossing</option>
-            <option value="School/Tourist Rush">School / Tourist Rush</option>
-            <option value="Parking Full">Parking Full</option>
-          </select>
+          <label>Quick Reason (Optional)</label>
+          <div class="hazard-chips" id="hazard-chips">
+            <button type="button" class="hchip" data-hazard="Dense Fog">Fog</button>
+            <button type="button" class="hchip" data-hazard="Landslide">Landslide</button>
+            <button type="button" class="hchip" data-hazard="DHR Toy Train">Toy Train</button>
+            <button type="button" class="hchip" data-hazard="School/Tourist Rush">Rush</button>
+            <button type="button" class="hchip" data-hazard="Road Repair">Repair</button>
+          </div>
+          <input id="report-hazard" type="hidden" value="" />
         </div>
 
         <div class="field">
           <label for="report-note">Short Note (Optional)</label>
-          <input id="report-note" class="input" type="text" maxlength="140" placeholder="e.g., School bus queue, light fog, taxi stand full..." />
+          <input id="report-note" class="input" type="text" maxlength="120" placeholder="e.g., Queue near taxi stand, moving in 10 min" />
         </div>
 
-        <button type="submit" class="btn btn-primary btn-block">Submit Live Report</button>
+        <button type="submit" class="btn btn-primary btn-block btn-lg">Publish Live Update</button>
       </form>
     </div>
   </div>
 
   <!-- Google Sign-In Modal -->
   <div id="auth-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
-    <div class="modal" style="max-width:390px;">
+    <div class="modal" style="max-width:380px;">
       <div class="modal-header">
-        <h2 id="auth-modal-title" class="modal-title">Sign in with Google</h2>
-        <button id="btn-close-auth" class="icon-close" type="button" aria-label="Close modal">✕</button>
+        <h2 id="auth-modal-title" class="modal-title">Sign in to Report</h2>
+        <button id="btn-close-auth" class="icon-close" type="button" aria-label="Close">✕</button>
       </div>
-      <p style="margin:0 0 14px;font-size:12px;color:var(--text-muted);line-height:1.5;">
-        Sign in with your Google Account to publish live traffic reports, confirm jams, and add missing junctions to the shared community map.
+      <p class="auth-copy">
+        Sign in with Google to publish live road updates, confirm jams, and mark cleared roads for everyone in Darjeeling.
       </p>
-      <button id="btn-google-signin" type="button" class="btn btn-soft btn-block" style="gap:10px;background:#fff;border-color:var(--border-strong);color:var(--text);">
+      <button id="btn-google-signin" type="button" class="btn btn-google btn-block">
         <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
           <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
           <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
@@ -361,9 +275,9 @@
         </svg>
         <span>Continue with Google</span>
       </button>
-      <p id="auth-error" style="display:none;margin:10px 0 0;font-size:12px;color:var(--blocked);line-height:1.45;"></p>
+      <p id="auth-error" class="auth-error"></p>
       <a id="auth-browser-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-block" style="display:none;margin-top:10px;text-decoration:none;">
-        Open in Browser to Sign In ↗
+        Open in Browser to Sign In
       </a>
     </div>
   </div>
