@@ -688,10 +688,19 @@ function buildFogLayer(nodes) {
   });
 }
 
+// Three.js keeps GPU buffers until told otherwise, and this runs on every live update
+function clearGroup(group) {
+  group.children.forEach((obj) => {
+    obj.geometry?.dispose();
+    obj.material?.dispose();
+  });
+  group.clear();
+}
+
 function updateRoadsAndPins(nodes, routes) {
   if (!roadsGroup || !pinsGroup) return;
-  while (roadsGroup.children.length) roadsGroup.remove(roadsGroup.children[0]);
-  while (pinsGroup.children.length) pinsGroup.remove(pinsGroup.children[0]);
+  clearGroup(roadsGroup);
+  clearGroup(pinsGroup);
 
   (routes || []).forEach((ft) => {
     const coords = ft?.geometry?.coordinates;
@@ -751,7 +760,8 @@ function updateRoadsAndPins(nodes, routes) {
   // Minimalist circular node beacons inspired by reference blue/white pin discs
   (nodes || []).forEach((node) => {
     const w = geoToWorld(node.lat, node.lng);
-    const groundY = elevToY(Number(node.elevation) || sampleElevationMeters(node.lat, node.lng, nodes));
+    // Same height source as the roads and terrain, so pins sit on their road
+    const groundY = elevToY(sampleElevationMeters(node.lat, node.lng, nodes));
     const color = STATUS_HEX[node.status] || STATUS_HEX.smooth;
 
     const beacon = new THREE.Mesh(
