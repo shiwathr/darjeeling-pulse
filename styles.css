@@ -191,32 +191,40 @@ body.state-app .tracker-screen {
 }
 
 .live-dot {
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   border-radius: 999px;
   background: var(--smooth);
-  box-shadow: 0 0 0 0 rgba(15, 118, 82, 0.5);
+  flex-shrink: 0;
   animation: livePulse 2s infinite;
 }
 
+.live-dot.slow { background: var(--slow); }
+.live-dot.jam { background: var(--jam); }
+.live-dot.blocked { background: var(--blocked); }
+
+.welcome-live-row.is-slow { background: var(--slow-bg); color: var(--slow); }
+.welcome-live-row.is-jam { background: var(--jam-bg); color: var(--jam); }
+.welcome-live-row.is-blocked { background: var(--blocked-bg); color: var(--blocked); }
+
 @keyframes livePulse {
-  0% { box-shadow: 0 0 0 0 rgba(15, 118, 82, 0.45); }
-  70% { box-shadow: 0 0 0 7px rgba(15, 118, 82, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(15, 118, 82, 0); }
+  0% { transform: scale(0.95); opacity: 0.9; }
+  50% { transform: scale(1.18); opacity: 1; }
+  100% { transform: scale(0.95); opacity: 0.9; }
 }
 
 .welcome-title {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: clamp(28px, 5vw, 38px);
+  font-size: clamp(28px, 4.6vw, 36px);
   font-weight: 600;
-  line-height: 1.08;
+  line-height: 1.1;
   letter-spacing: -0.025em;
   color: var(--text);
 }
 
 .welcome-desc {
-  margin: 10px auto 20px;
+  margin: 10px auto 18px;
   max-width: 390px;
   font-size: 13.5px;
   line-height: 1.5;
@@ -242,7 +250,7 @@ body.state-app .tracker-screen {
   gap: 14px;
   margin-top: 16px;
   padding-top: 14px;
-  border-top: 1px solid rgba(203, 210, 196, 0.65);
+  border-top: 1px solid rgba(203, 210, 196, 0.7);
   font-size: 12px;
   color: var(--text-muted);
 }
@@ -259,11 +267,16 @@ body.state-app .tracker-screen {
 }
 
 .welcome-hint {
-  margin: 12px 0 0;
+  margin: 10px 0 0;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.76);
+  backdrop-filter: blur(8px);
   font-size: 11px;
   font-weight: 500;
-  letter-spacing: 0.03em;
-  color: rgba(21, 29, 23, 0.62);
+  letter-spacing: 0.02em;
+  color: var(--text-muted);
+  box-shadow: 0 2px 8px rgba(21, 29, 23, 0.06);
 }
 
 /* Shared Brand */
@@ -1233,23 +1246,27 @@ body.state-app .tracker-screen {
 
 .toast {
   position: fixed;
-  top: 66px;
+  bottom: max(68px, calc(env(safe-area-inset-bottom) + 56px));
   left: 50%;
-  transform: translateX(-50%);
+  transform: translateX(-50%) translateY(6px);
   z-index: 1300;
   background: var(--text);
   color: #f5f7f3;
-  padding: 9px 16px;
+  padding: 9px 18px;
   border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
   box-shadow: var(--shadow-md);
   opacity: 0;
   pointer-events: none;
+  white-space: nowrap;
+  max-width: calc(100vw - 32px);
+  overflow: hidden;
+  text-overflow: ellipsis;
   transition: opacity 0.2s ease, transform 0.2s ease;
 }
 
 .toast.show {
   opacity: 1;
-  transform: translateX(-50%) translateY(2px);
+  transform: translateX(-50%) translateY(0);
 }

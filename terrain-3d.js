@@ -110,12 +110,13 @@ function buildTerrainMesh(nodes) {
   wire.position.y = 0.015;
   scene.add(wire);
 
-  const plinth = new THREE.Mesh(
-    new THREE.BoxGeometry(WORLD_W, 0.9, WORLD_D),
-    new THREE.MeshStandardMaterial({ color: 0xd3dbcf, roughness: 0.96 })
+  const ground = new THREE.Mesh(
+    new THREE.CircleGeometry(48, 48),
+    new THREE.MeshStandardMaterial({ color: 0xe1e8de, roughness: 1.0 })
   );
-  plinth.position.y = -0.45;
-  scene.add(plinth);
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.05;
+  scene.add(ground);
 }
 
 function buildFogLayer(nodes) {
@@ -251,8 +252,8 @@ function init3D({ nodes, routes }) {
 
   const w = host.clientWidth || window.innerWidth;
   const h = host.clientHeight || window.innerHeight;
-  camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 160);
-  camera.position.set(16, 13.5, 22);
+  camera = new THREE.PerspectiveCamera(38, w / h, 0.1, 200);
+  camera.position.set(22, 18, 32);
 
   renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -264,10 +265,10 @@ function init3D({ nodes, routes }) {
   controls.enableDamping = true;
   controls.dampingFactor = 0.05;
   controls.enablePan = false;
-  controls.maxPolarAngle = Math.PI / 2.15;
-  controls.minDistance = 11;
-  controls.maxDistance = 44;
-  controls.target.set(0, 1.5, -1);
+  controls.maxPolarAngle = Math.PI / 2.2;
+  controls.minDistance = 14;
+  controls.maxDistance = 60;
+  controls.target.set(0, -1.2, -1);
   controls.autoRotate = true;
   controls.autoRotateSpeed = 0.5;
 

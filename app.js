@@ -201,16 +201,14 @@
 
   function initMapOnce() {
     if (mapInitialized || typeof L === 'undefined') return;
-    map = L.map('map', { zoomControl: false }).setView([27.030, 88.258], 13);
-    L.control.zoom({ position: 'bottomleft' }).addTo(map);
+    map = L.map('map', { zoomControl: false, attributionControl: false }).setView([27.030, 88.258], 13);
+    L.control.zoom({ position: 'topleft' }).addTo(map);
 
     const street = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 18,
-      attribution: ''
+      maxZoom: 18
     });
     const terrain = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
-      maxZoom: 17,
-      attribution: ''
+      maxZoom: 17
     });
 
     street.addTo(map);
@@ -318,12 +316,22 @@
     document.getElementById('w-blocked').textContent = blocked;
 
     const sumEl = document.getElementById('welcome-summary');
+    const liveRow = sumEl?.closest('.welcome-live-row');
+    const liveDot = liveRow?.querySelector('.live-dot');
     if (sumEl) {
-      sumEl.textContent = blocked > 0
-        ? `${blocked} blocked spot${blocked === 1 ? '' : 's'} reported in the hills`
-        : slow > 0
-          ? `${slow} slow/jam stretch${slow === 1 ? '' : 'es'} right now`
-          : 'All Darjeeling corridors moving smoothly';
+      if (blocked > 0) {
+        sumEl.textContent = `${blocked} blocked spot${blocked === 1 ? '' : 's'} reported in the hills`;
+        if (liveRow) liveRow.className = 'welcome-live-row is-blocked';
+        if (liveDot) liveDot.className = 'live-dot blocked';
+      } else if (slow > 0) {
+        sumEl.textContent = `${slow} slow/jam stretch${slow === 1 ? '' : 'es'} right now`;
+        if (liveRow) liveRow.className = 'welcome-live-row is-slow';
+        if (liveDot) liveDot.className = 'live-dot slow';
+      } else {
+        sumEl.textContent = 'All Darjeeling corridors moving smoothly';
+        if (liveRow) liveRow.className = 'welcome-live-row';
+        if (liveDot) liveDot.className = 'live-dot';
+      }
     }
 
     const activeCount = reports.filter((r) => !r.resolved).length;
