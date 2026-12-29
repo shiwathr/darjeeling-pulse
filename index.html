@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 
-  <link rel="stylesheet" href="./styles.css?v=12" />
+  <link rel="stylesheet" href="./styles.css?v=15" />
 </head>
 <body class="state-welcome">
 
@@ -37,9 +37,10 @@
         <img class="brand-logo" src="./assets/pulse-logo-192.png" alt="PULSE logo" />
         <span class="brand-wordmark">Darjeeling Pulse</span>
       </div>
-      <div style="display:flex;align-items:center;gap:8px;pointer-events:auto;">
-        <button id="btn-share-app" type="button" class="about-link" style="cursor:pointer;font-family:inherit;line-height:normal;" aria-label="Share the app">Share</button>
-        <a href="./about.html" class="about-link">About</a>
+      <div class="welcome-topbar-actions">
+        <button id="btn-share-app" type="button" class="about-link action-pill" aria-label="Share the app">Share</button>
+        <button id="btn-open-install" type="button" class="about-link action-pill" aria-label="Install PULSE app">Install</button>
+        <a href="./about.html" class="about-link action-pill">About</a>
         <div class="welcome-weather" id="welcome-weather">
           <span id="welcome-weather-icon">🌤</span>
           <span id="welcome-weather-temp">--°C</span>
@@ -122,9 +123,16 @@
           <button id="btn-view-all" type="button">All</button>
         </div>
 
-        <button id="btn-live-drive" class="chip-btn" type="button" title="Watch your live GPS position and speed on the map">
-          <span class="chip-dot"></span>
-          <span id="live-drive-label">Drive GPS</span>
+        <button id="btn-live-drive" class="chip-btn chip-icon-btn" type="button" title="Toggle live GPS tracking" aria-label="Toggle live GPS tracking" aria-pressed="false">
+          <svg class="gps-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <circle cx="12" cy="12" r="8"></circle>
+            <line x1="12" y1="2" x2="12" y2="4"></line>
+            <line x1="12" y1="20" x2="12" y2="22"></line>
+            <line x1="2" y1="12" x2="4" y2="12"></line>
+            <line x1="20" y1="12" x2="22" y2="12"></line>
+          </svg>
+          <span class="chip-dot" aria-hidden="true"></span>
         </button>
       </div>
 
@@ -210,7 +218,8 @@
           <div id="feed-list" class="feed-list"></div>
         </div>
 
-        <div style="text-align:center;padding-top:4px;">
+        <div style="display:flex;align-items:center;justify-content:center;gap:14px;padding-top:4px;flex-wrap:wrap;">
+          <button id="btn-drawer-install" type="button" class="about-link subtle" style="cursor:pointer;font-family:inherit;line-height:normal;">Install App</button>
           <a href="./about.html" class="about-link subtle">About Darjeeling Pulse →</a>
         </div>
       </div>
@@ -385,6 +394,57 @@
     <button id="btn-install-dismiss" class="icon-close" type="button" aria-label="Dismiss install banner">✕</button>
   </div>
 
+  <!-- Cross-Platform Install App Modal (Android, iPhone/iPad, Desktop) -->
+  <div id="install-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="install-modal-title">
+    <div class="modal install-modal-card">
+      <div class="modal-header">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <img class="install-icon" src="./assets/pulse-logo-192.png" alt="PULSE" />
+          <div>
+            <h2 id="install-modal-title" class="modal-title" style="margin:0;">Install Darjeeling Pulse</h2>
+            <p class="gps-sub" style="margin:2px 0 0;">Fast, full-screen access on any device</p>
+          </div>
+        </div>
+        <button id="btn-close-install" class="icon-close" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <button id="btn-modal-native-install" class="btn btn-primary btn-block" type="button" style="display:none;margin-bottom:14px;">
+        Install App Now
+      </button>
+
+      <div class="install-tabs" role="tablist" aria-label="Choose device platform">
+        <button type="button" class="install-tab active" data-platform="android" role="tab" aria-selected="true">Android</button>
+        <button type="button" class="install-tab" data-platform="ios" role="tab" aria-selected="false">iPhone / iPad</button>
+        <button type="button" class="install-tab" data-platform="desktop" role="tab" aria-selected="false">Desktop</button>
+      </div>
+
+      <div class="install-panel active" data-platform="android">
+        <ol class="install-steps">
+          <li>Open this site in <strong>Chrome</strong>, <strong>Edge</strong>, or <strong>Samsung Internet</strong>.</li>
+          <li>Tap the <strong>⋮ Menu</strong> icon in the top-right corner.</li>
+          <li>Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>, then confirm.</li>
+        </ol>
+      </div>
+
+      <div class="install-panel" data-platform="ios">
+        <ol class="install-steps">
+          <li>Open this site in <strong>Safari</strong> on your iPhone or iPad.</li>
+          <li>Tap the <strong>Share</strong> button (square with arrow pointing up).</li>
+          <li>Scroll down, tap <strong>Add to Home Screen</strong>, then tap <strong>Add</strong>.</li>
+        </ol>
+      </div>
+
+      <div class="install-panel" data-platform="desktop">
+        <ol class="install-steps">
+          <li><strong>Chrome / Edge:</strong> Click the <strong>Install</strong> icon on the right side of the address bar, or open <strong>⋮ Menu → Cast, save, and share → Install page as app</strong>.</li>
+          <li><strong>Safari (Mac):</strong> Click <strong>File → Add to Dock</strong> in the menu bar.</li>
+        </ol>
+      </div>
+
+      <p class="install-footnote">Works offline for cached routes and opens without browser clutter.</p>
+    </div>
+  </div>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script type="importmap">
@@ -395,8 +455,8 @@
       }
     }
   </script>
-  <script type="module" src="./firebase-sync.js?v=12"></script>
-  <script type="module" src="./terrain-3d.js?v=12"></script>
-  <script src="./app.js?v=14"></script>
+  <script type="module" src="./firebase-sync.js?v=15"></script>
+  <script type="module" src="./terrain-3d.js?v=15"></script>
+  <script src="./app.js?v=15"></script>
 </body>
 </html>

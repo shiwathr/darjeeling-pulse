@@ -135,8 +135,70 @@ body.state-app .tracker-screen {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: max(18px, env(safe-area-inset-top)) 22px 12px;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+  padding: max(16px, env(safe-area-inset-top)) 20px 12px;
   pointer-events: none;
+}
+
+.welcome-topbar .brand {
+  flex: 1 1 auto;
+  min-width: 0;
+  pointer-events: auto;
+}
+
+.welcome-topbar .brand-wordmark {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.welcome-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  pointer-events: auto;
+}
+
+.action-pill {
+  cursor: pointer;
+  font-family: inherit;
+  line-height: normal;
+  white-space: nowrap;
+}
+
+@media (max-width: 620px) {
+  .welcome-topbar {
+    padding: max(12px, env(safe-area-inset-top)) 14px 8px;
+    gap: 8px 10px;
+  }
+
+  .welcome-topbar .brand-logo {
+    width: 28px;
+    height: 28px;
+  }
+
+  .welcome-topbar .brand-wordmark {
+    font-size: 14.5px;
+  }
+
+  .welcome-topbar-actions {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .welcome-topbar-actions .about-link {
+    padding: 5px 11px;
+    font-size: 11.5px;
+  }
+
+  .welcome-weather {
+    margin-left: auto;
+    padding: 5px 10px;
+    font-size: 11.5px;
+  }
 }
 
 .welcome-weather {
@@ -604,6 +666,32 @@ body.state-app .tracker-screen {
 .chip-btn.active .chip-dot {
   background: var(--info);
   animation: livePulse 1.8s infinite;
+}
+
+.chip-icon-btn {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 999px;
+}
+
+.chip-icon-btn .gps-icon {
+  display: block;
+}
+
+.chip-icon-btn .chip-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  display: none;
+}
+
+.chip-icon-btn.active .chip-dot {
+  display: block;
 }
 
 .map-legend {
@@ -1438,3 +1526,79 @@ body.state-app .tracker-screen {
   color: var(--text);
   background: transparent;
 }
+
+/* ===========================
+   CROSS-PLATFORM INSTALL MODAL
+   =========================== */
+.install-modal-card {
+  max-width: 400px;
+}
+
+.install-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border);
+  margin-bottom: 12px;
+}
+
+.install-tab {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 7px 6px;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.install-tab:hover {
+  color: var(--text);
+}
+
+.install-tab.active {
+  background: rgba(255, 255, 255, 0.14);
+  color: #f6faf7;
+}
+
+.install-panel {
+  display: none;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 14px 12px 28px;
+}
+
+.install-panel.active {
+  display: block;
+}
+
+.install-steps {
+  margin: 0;
+  padding: 0;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  line-height: 1.55;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.install-steps strong {
+  color: #f6faf7;
+  font-weight: 600;
+}
+
+.install-footnote {
+  margin: 12px 0 0;
+  font-size: 11px;
+  color: var(--text-faint);
+  text-align: center;
+}
+

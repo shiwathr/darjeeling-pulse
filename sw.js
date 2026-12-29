@@ -1,4 +1,4 @@
-const CACHE_NAME = 'darjeeling-pulse-shell-v14';
+const CACHE_NAME = 'darjeeling-pulse-shell-v15';
 const STATIC_ASSETS = [
   './',
   './about.html',

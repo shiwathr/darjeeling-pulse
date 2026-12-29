@@ -753,13 +753,14 @@
 
   function toggleDriveGPS() {
     const btn = document.getElementById('btn-live-drive');
-    const label = document.getElementById('live-drive-label');
     if (driveWatchId !== null) {
       navigator.geolocation?.clearWatch(driveWatchId);
       driveWatchId = null;
       btn.classList.remove('active');
-      label.textContent = 'Drive GPS';
-      showToast('Drive GPS paused.');
+      btn.setAttribute('aria-pressed', 'false');
+      btn.setAttribute('title', 'Toggle live GPS tracking');
+      btn.setAttribute('aria-label', 'Toggle live GPS tracking');
+      showToast('Live GPS paused.');
       return;
     }
     if (!navigator.geolocation) {
@@ -767,7 +768,9 @@
       return;
     }
     btn.classList.add('active');
-    label.textContent = 'GPS Live';
+    btn.setAttribute('aria-pressed', 'true');
+    btn.setAttribute('title', 'GPS live — tap to pause');
+    btn.setAttribute('aria-label', 'GPS live — tap to pause');
     showToast('Tracking your live position & speed.');
 
     driveWatchId = navigator.geolocation.watchPosition(
@@ -785,9 +788,11 @@
       },
       () => {
         btn.classList.remove('active');
-        label.textContent = 'Drive GPS';
+        btn.setAttribute('aria-pressed', 'false');
+        btn.setAttribute('title', 'Toggle live GPS tracking');
+        btn.setAttribute('aria-label', 'Toggle live GPS tracking');
         driveWatchId = null;
-        showToast('Location permission needed for Drive GPS.');
+        showToast('Location permission needed for live GPS.');
       },
       { enableHighAccuracy: true, maximumAge: 5000 }
     );
@@ -1118,64 +1123,139 @@
 
   function initPWAInstall() {
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=14').catch(() => {});
+      navigator.serviceWorker.register('./sw.js?v=15').catch(() => {});
     }
 
     const banner = document.getElementById('install-banner');
     const sub = document.getElementById('install-subtitle');
     const btnNow = document.getElementById('btn-install-now');
     const btnDismiss = document.getElementById('btn-install-dismiss');
-    if (!banner || !btnNow || !btnDismiss) return;
+
+    const btnOpen = document.getElementById('btn-open-install');
+    const btnDrawerOpen = document.getElementById('btn-drawer-install');
+    const modal = document.getElementById('install-modal');
+    const btnCloseModal = document.getElementById('btn-close-install');
+    const btnModalNative = document.getElementById('btn-modal-native-install');
+    const tabs = modal ? Array.from(modal.querySelectorAll('.install-tab')) : [];
+    const panels = modal ? Array.from(modal.querySelectorAll('.install-panel')) : [];
 
     const isStandalone =
       window.matchMedia?.('(display-mode: standalone)').matches ||
       window.navigator.standalone === true;
-    if (isStandalone) return;
 
-    const dismissedAt = Number(localStorage.getItem('pulse_install_dismissed_at') || 0);
-    if (Date.now() - dismissedAt < 7 * 24 * 60 * 60 * 1000) return;
+    if (isStandalone) {
+      if (btnOpen) btnOpen.style.display = 'none';
+      if (btnDrawerOpen) btnDrawerOpen.style.display = 'none';
+      return;
+    }
+
+    const ua = navigator.userAgent || '';
+    const isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isAndroid = /Android/i.test(ua);
+    const isSafari = /Safari/i.test(ua) && !/CriOS|FxiOS|OPiOS|EdgiOS/i.test(ua);
+    const detectedPlatform = isIOS ? 'ios' : (isAndroid ? 'android' : 'desktop');
 
     let deferredPrompt = null;
 
-    btnDismiss.addEventListener('click', () => {
-      banner.classList.remove('open');
+    function selectPlatform(platform) {
+      tabs.forEach((t) => {
+        const active = t.dataset.platform === platform;
+        t.classList.toggle('active', active);
+        t.setAttribute('aria-selected', String(active));
+      });
+      panels.forEach((p) => {
+        p.classList.toggle('active', p.dataset.platform === platform);
+      });
+    }
+
+    selectPlatform(detectedPlatform);
+    tabs.forEach((t) => {
+      t.addEventListener('click', () => selectPlatform(t.dataset.platform));
+    });
+
+    async function triggerNativePrompt() {
+      if (!deferredPrompt) return false;
+      deferredPrompt.prompt();
+      try {
+        await deferredPrompt.userChoice;
+      } catch {}
+      deferredPrompt = null;
+      banner?.classList.remove('open');
+      if (btnModalNative) btnModalNative.style.display = 'none';
+      return true;
+    }
+
+    function openInstallModal() {
+      if (!modal) return;
+      selectPlatform(detectedPlatform);
+      if (btnModalNative) {
+        btnModalNative.style.display = deferredPrompt ? 'inline-flex' : 'none';
+      }
+      modal.classList.add('open');
+    }
+
+    function handleInstallClick() {
+      if (deferredPrompt) {
+        triggerNativePrompt();
+        return;
+      }
+      openInstallModal();
+    }
+
+    btnOpen?.addEventListener('click', handleInstallClick);
+    btnDrawerOpen?.addEventListener('click', handleInstallClick);
+    btnCloseModal?.addEventListener('click', () => modal?.classList.remove('open'));
+    modal?.addEventListener('click', (e) => {
+      if (e.target === modal) modal.classList.remove('open');
+    });
+    btnModalNative?.addEventListener('click', async () => {
+      await triggerNativePrompt();
+      modal?.classList.remove('open');
+    });
+
+    const dismissedAt = Number(localStorage.getItem('pulse_install_dismissed_at') || 0);
+    const bannerAllowed = Date.now() - dismissedAt >= 7 * 24 * 60 * 60 * 1000;
+
+    btnDismiss?.addEventListener('click', () => {
+      banner?.classList.remove('open');
       try { localStorage.setItem('pulse_install_dismissed_at', String(Date.now())); } catch {}
+    });
+
+    btnNow?.addEventListener('click', async () => {
+      const used = await triggerNativePrompt();
+      if (!used) {
+        banner?.classList.remove('open');
+        openInstallModal();
+      }
     });
 
     // Android, Chrome, Edge, Chromebook & Desktop native install prompt
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       deferredPrompt = e;
-      if (sub) sub.textContent = 'Install for instant, full-screen traffic access.';
-      btnNow.style.display = 'inline-flex';
-      banner.classList.add('open');
-    });
-
-    btnNow.addEventListener('click', async () => {
-      if (!deferredPrompt) return;
-      deferredPrompt.prompt();
-      try {
-        await deferredPrompt.userChoice;
-      } catch {}
-      deferredPrompt = null;
-      banner.classList.remove('open');
+      if (btnModalNative) btnModalNative.style.display = 'inline-flex';
+      if (banner && bannerAllowed) {
+        if (sub) sub.textContent = 'Install for instant, full-screen traffic access.';
+        if (btnNow) btnNow.style.display = 'inline-flex';
+        banner.classList.add('open');
+      }
     });
 
     window.addEventListener('appinstalled', () => {
-      banner.classList.remove('open');
+      banner?.classList.remove('open');
+      modal?.classList.remove('open');
+      if (btnOpen) btnOpen.style.display = 'none';
+      if (btnDrawerOpen) btnDrawerOpen.style.display = 'none';
       deferredPrompt = null;
       showToast('PULSE installed on your device.');
     });
 
     // Apple iOS Safari guidance (iOS does not fire beforeinstallprompt)
-    const ua = navigator.userAgent || '';
-    const isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    const isSafari = /Safari/i.test(ua) && !/CriOS|FxiOS|OPiOS|EdgiOS/i.test(ua);
-    if (isIOS && isSafari) {
+    if (isIOS && isSafari && banner && bannerAllowed) {
       setTimeout(() => {
         if (deferredPrompt) return;
         if (sub) sub.textContent = 'Tap Share → Add to Home Screen to install.';
-        btnNow.style.display = 'none';
+        if (btnNow) btnNow.style.display = 'none';
         banner.classList.add('open');
       }, 1200);
     }
