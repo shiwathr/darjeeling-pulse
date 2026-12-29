@@ -203,6 +203,294 @@ function buildRadarMarker(nodes) {
   scene.add(group);
 }
 
+function createStoneTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#4e524e';
+  ctx.fillRect(0, 0, 256, 256);
+  const rows = 16;
+  const rowH = 256 / rows;
+  for (let r = 0; r < rows; r++) {
+    const offset = (r % 2) * 20;
+    const cols = 6;
+    const colW = 256 / cols;
+    for (let c = -1; c <= cols; c++) {
+      const shade = 72 + Math.floor(Math.sin(r * 13.7 + c * 7.3) * 16 + Math.cos(r * 5.1 + c * 11.9) * 10);
+      const warm = 6 + (Math.abs(Math.floor(Math.sin(r * 9 + c * 4) * 8)));
+      ctx.fillStyle = `rgb(${shade + warm}, ${shade + 2}, ${shade - 4})`;
+      ctx.fillRect(c * colW + offset + 1.5, r * rowH + 1.5, colW - 3, rowH - 3);
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(1, 2.2);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createClockFaceTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, 256, 256);
+
+  // Luminous warm dusk clock dial matching photo
+  const grad = ctx.createRadialGradient(128, 128, 12, 128, 128, 118);
+  grad.addColorStop(0, '#fff3b8');
+  grad.addColorStop(0.75, '#f4c762');
+  grad.addColorStop(1, '#b87f24');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(128, 128, 116, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = '#1f1b16';
+  ctx.lineWidth = 10;
+  ctx.stroke();
+
+  // Roman numerals & ticks
+  const nums = ['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
+  ctx.fillStyle = '#1c1813';
+  ctx.font = 'bold 20px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 - Math.PI / 2;
+    ctx.fillText(nums[i], 128 + Math.cos(a) * 86, 128 + Math.sin(a) * 86);
+  }
+
+  // Real IST time hands (Darjeeling local time)
+  const now = new Date();
+  const ist = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+  const hrs = ist.getHours() % 12;
+  const mins = ist.getMinutes();
+
+  const hAngle = ((hrs + mins / 60) / 12) * Math.PI * 2 - Math.PI / 2;
+  const mAngle = (mins / 60) * Math.PI * 2 - Math.PI / 2;
+
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#181410';
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  ctx.moveTo(128, 128);
+  ctx.lineTo(128 + Math.cos(hAngle) * 52, 128 + Math.sin(hAngle) * 52);
+  ctx.stroke();
+
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(128, 128);
+  ctx.lineTo(128 + Math.cos(mAngle) * 76, 128 + Math.sin(mAngle) * 76);
+  ctx.stroke();
+
+  ctx.fillStyle = '#181410';
+  ctx.beginPath();
+  ctx.arc(128, 128, 8, 0, Math.PI * 2);
+  ctx.fill();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function buildCapitalClockTower(nodes) {
+  const anchor = nodes.find((n) => n.id === 'chowk-bazaar') || { lat: 27.0439, lng: 88.2660, elevation: 2042 };
+  const p = geoToWorld(anchor.lat, anchor.lng);
+  const groundY = elevToY(sampleElevationMeters(anchor.lat, anchor.lng, nodes));
+
+  const tower = new THREE.Group();
+  tower.position.set(p.x, groundY - 0.15, p.z);
+  tower.scale.setScalar(0.85);
+  tower.rotation.y = Math.PI * 0.18;
+
+  const stoneTex = createStoneTexture();
+  const clockTex = createClockFaceTexture();
+
+  const stoneMat = new THREE.MeshStandardMaterial({
+    map: stoneTex,
+    roughness: 0.9,
+    metalness: 0.05
+  });
+  const trimStoneMat = new THREE.MeshStandardMaterial({
+    color: 0x6f736e,
+    roughness: 0.85,
+    metalness: 0.05
+  });
+  const redRoofMat = new THREE.MeshStandardMaterial({
+    color: 0x9b3123,
+    roughness: 0.55,
+    metalness: 0.18,
+    emissive: 0x3b1008,
+    emissiveIntensity: 0.35
+  });
+  const darkRoofMat = new THREE.MeshStandardMaterial({
+    color: 0x2f3538,
+    roughness: 0.72,
+    metalness: 0.25
+  });
+  const warmWindowMat = new THREE.MeshBasicMaterial({ color: 0xffd27a });
+  const clockFaceMat = new THREE.MeshBasicMaterial({ map: clockTex });
+
+  // Flared stone base
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.9, 2.0), stoneMat);
+  plinth.position.y = 0.45;
+  tower.add(plinth);
+
+  // Main tall weathered stone shaft
+  const shaft = new THREE.Mesh(new THREE.BoxGeometry(1.62, 4.3, 1.62), stoneMat);
+  shaft.position.y = 3.05;
+  tower.add(shaft);
+
+  // Twin Gothic warm-glowing lancet windows on front & back base
+  [-0.3, 0.3].forEach((ox) => {
+    const winFront = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.72, 0.06), warmWindowMat);
+    winFront.position.set(ox, 1.25, 0.83);
+    tower.add(winFront);
+    const winCap = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.28, 4), warmWindowMat);
+    winCap.position.set(ox, 1.72, 0.83);
+    winCap.rotation.y = Math.PI / 4;
+    tower.add(winCap);
+  });
+
+  // Narrow slit windows midway up shaft
+  [-0.22, 0.22].forEach((ox) => {
+    const slit = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.36, 0.05), darkRoofMat);
+    slit.position.set(ox, 2.55, 0.82);
+    tower.add(slit);
+  });
+
+  // Projecting corbeled stone cornice / balcony
+  const cornice = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.28, 2.14), trimStoneMat);
+  cornice.position.y = 5.32;
+  tower.add(cornice);
+
+  const parapet = new THREE.Mesh(new THREE.BoxGeometry(2.26, 0.16, 2.26), stoneMat);
+  parapet.position.y = 5.52;
+  tower.add(parapet);
+
+  // Sculpted corbel brackets under balcony
+  for (let side = 0; side < 4; side++) {
+    const brGroup = new THREE.Group();
+    brGroup.rotation.y = (side * Math.PI) / 2;
+    [-0.65, -0.22, 0.22, 0.65].forEach((ox) => {
+      const corbel = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.34, 0.26), trimStoneMat);
+      corbel.position.set(ox, 5.06, 0.88);
+      brGroup.add(corbel);
+    });
+    tower.add(brGroup);
+  }
+
+  // 4 corner spire pinnacles
+  const corners = [
+    [-0.96, -0.96],
+    [0.96, -0.96],
+    [-0.96, 0.96],
+    [0.96, 0.96]
+  ];
+  corners.forEach(([cx, cz]) => {
+    const pBase = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.42, 0.24), trimStoneMat);
+    pBase.position.set(cx, 5.8, cz);
+    tower.add(pBase);
+    const pSpire = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.56, 4), darkRoofMat);
+    pSpire.position.set(cx, 6.28, cz);
+    pSpire.rotation.y = Math.PI / 4;
+    tower.add(pSpire);
+  });
+
+  // Upper clock chamber
+  const chamber = new THREE.Mesh(new THREE.BoxGeometry(1.56, 1.05, 1.56), stoneMat);
+  chamber.position.y = 6.08;
+  tower.add(chamber);
+
+  // 4 gabled clock dormers with glowing Roman-numeral faces
+  for (let side = 0; side < 4; side++) {
+    const faceGroup = new THREE.Group();
+    faceGroup.rotation.y = (side * Math.PI) / 2;
+
+    const dial = new THREE.Mesh(new THREE.CircleGeometry(0.46, 32), clockFaceMat);
+    dial.position.set(0, 6.12, 0.82);
+    faceGroup.add(dial);
+
+    // Gabled pediment roof above each clock face
+    const gable = new THREE.Mesh(new THREE.ConeGeometry(0.68, 0.48, 4), redRoofMat);
+    gable.position.set(0, 6.72, 0.72);
+    gable.rotation.y = Math.PI / 4;
+    gable.scale.set(1.05, 1, 0.55);
+    faceGroup.add(gable);
+
+    tower.add(faceGroup);
+  }
+
+  // Steep heritage red-tin pyramidal roof
+  const mainRoof = new THREE.Mesh(new THREE.ConeGeometry(1.22, 1.45, 4), redRoofMat);
+  mainRoof.position.y = 7.28;
+  mainRoof.rotation.y = Math.PI / 4;
+  tower.add(mainRoof);
+
+  // Ornate top cresting gallery box
+  const crest = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.24, 0.68), trimStoneMat);
+  crest.position.y = 7.62;
+  tower.add(crest);
+
+  // Tall central flagpole mast
+  const mast = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.03, 0.055, 2.35, 8),
+    new THREE.MeshStandardMaterial({ color: 0xc2b8a8, metalness: 0.4, roughness: 0.45 })
+  );
+  mast.position.y = 8.85;
+  tower.add(mast);
+
+  // Adjacent Capital Hall stone wing + pitched dark corrugated roof & glowing windows
+  const wing = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.9, 1.85), stoneMat);
+  wing.position.set(-2.2, 0.95, 0.1);
+  tower.add(wing);
+
+  const wingRoofRed = new THREE.Mesh(new THREE.BoxGeometry(2.65, 0.14, 1.2), redRoofMat);
+  wingRoofRed.position.set(-2.2, 2.02, 0.58);
+  wingRoofRed.rotation.x = 0.42;
+  tower.add(wingRoofRed);
+
+  const wingRoofDark = new THREE.Mesh(new THREE.BoxGeometry(2.75, 0.14, 1.3), darkRoofMat);
+  wingRoofDark.position.set(-2.2, 2.38, -0.35);
+  wingRoofDark.rotation.x = -0.36;
+  tower.add(wingRoofDark);
+
+  // Glowing mullioned window strip on Capital Hall wing
+  [-2.75, -2.2, -1.65].forEach((wx) => {
+    const ww = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.92, 0.06), warmWindowMat);
+    ww.position.set(wx, 1.05, 1.04);
+    tower.add(ww);
+  });
+
+  // Crenellated battlement terrace wall in front
+  const terraceWall = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.46, 0.24), stoneMat);
+  terraceWall.position.set(-1.1, 0.23, 1.48);
+  tower.add(terraceWall);
+  for (let i = 0; i < 6; i++) {
+    const merlon = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.26, 0.26), trimStoneMat);
+    merlon.position.set(-2.7 + i * 0.64, 0.58, 1.48);
+    tower.add(merlon);
+  }
+
+  // Signature warm amber dusk uplights bathing the stone shaft
+  const uplightLeft = new THREE.PointLight(0xffa43b, 9, 10, 1.6);
+  uplightLeft.position.set(-0.75, 2.2, 1.65);
+  tower.add(uplightLeft);
+
+  const uplightRight = new THREE.PointLight(0xffb44c, 6.5, 9, 1.6);
+  uplightRight.position.set(1.15, 5.2, 1.45);
+  tower.add(uplightRight);
+
+  const clockGlow = new THREE.PointLight(0xffcc66, 7.5, 8, 1.8);
+  clockGlow.position.set(0, 6.4, 0.2);
+  tower.add(clockGlow);
+
+  scene.add(tower);
+}
+
 function buildFogLayer(nodes) {
   while (fogGroup.children.length) fogGroup.remove(fogGroup.children[0]);
   const ghoom = nodes.find((n) => n.id === 'ghoom') || { lat: 27.0086, lng: 88.2471 };
@@ -392,6 +680,7 @@ function init3D({ nodes, routes }) {
   scene.add(roadsGroup, pinsGroup, fogGroup);
 
   buildTerrainMesh(nodes || []);
+  buildCapitalClockTower(nodes || []);
   buildRadarMarker(nodes || []);
   buildFogLayer(nodes || []);
   updateRoadsAndPins(nodes || [], routes || []);
