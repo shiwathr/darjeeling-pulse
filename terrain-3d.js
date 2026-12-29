@@ -76,12 +76,9 @@ function buildTerrainMesh(nodes) {
   const pos = geom.attributes.position;
   const colors = [];
 
-  // Reference-inspired palette: deep slate-teal valley -> forest moss -> olive ridge -> dark rocky slate
-  const cValley = new THREE.Color(0x0f1b20);
-  const cMossDark = new THREE.Color(0x1f3524);
-  const cMoss = new THREE.Color(0x3b5d33);
-  const cRidge = new THREE.Color(0x323a39);
-  const cRock = new THREE.Color(0x565e60);
+  const cEdge = new THREE.Color(0x0d171b);
+  const cMid = new THREE.Color(0x889994);
+  const cHigh = new THREE.Color(0xd2ddd7);
   const tmp = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {
@@ -90,7 +87,7 @@ function buildTerrainMesh(nodes) {
     const lng = BOUNDS.minLng + (x / WORLD_W + 0.5) * (BOUNDS.maxLng - BOUNDS.minLng);
     const lat = BOUNDS.minLat + (0.5 - z / WORLD_D) * (BOUNDS.maxLat - BOUNDS.minLat);
 
-    // Smooth radial fade at far edges so the mesh melts seamlessly into the misty dark horizon
+    // Smooth radial fade at far edges so the textured map melts into the misty horizon
     const rx = x / (WORLD_W * 0.72);
     const rz = z / (WORLD_D * 0.72);
     const edgeDist = Math.sqrt(rx * rx + rz * rz);
@@ -101,43 +98,40 @@ function buildTerrainMesh(nodes) {
     pos.setY(i, y);
 
     const t = Math.max(0, Math.min(1, (meters - 120) / 2300));
-    const noisePatch = 0.5 + 0.5 * Math.sin(lat * 52 - lng * 48);
-
-    if (edgeDist > 0.88) {
-      tmp.copy(cValley);
-    } else if (t < 0.25) {
-      tmp.lerpColors(cValley, cMossDark, t / 0.25);
-    } else if (t < 0.58) {
-      tmp.lerpColors(cMossDark, cMoss, (t - 0.25) / 0.33);
-    } else if (t < 0.82) {
-      tmp.lerpColors(cMoss, cRidge, (t - 0.58) / 0.24 * (0.55 + 0.45 * noisePatch));
-    } else {
-      tmp.lerpColors(cRidge, cRock, (t - 0.82) / 0.18);
-    }
-    tmp.lerp(cValley, (1 - fade) * 0.85);
+    tmp.lerpColors(cMid, cHigh, t);
+    tmp.lerp(cEdge, (1 - fade) * 0.92);
     colors.push(tmp.r, tmp.g, tmp.b);
   }
 
   geom.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geom.computeVertexNormals();
 
+  const loader = new THREE.TextureLoader();
+  const mapTex = loader.load('./assets/map-texture.jpg?v=11');
+  mapTex.wrapS = THREE.MirroredRepeatWrapping;
+  mapTex.wrapT = THREE.MirroredRepeatWrapping;
+  mapTex.repeat.set(1.8, 1.8);
+  mapTex.anisotropy = 4;
+  mapTex.colorSpace = THREE.SRGBColorSpace;
+
   scene.add(new THREE.Mesh(
     geom,
     new THREE.MeshStandardMaterial({
+      map: mapTex,
       vertexColors: true,
-      roughness: 0.9,
-      metalness: 0.08
+      roughness: 0.88,
+      metalness: 0.05
     })
   ));
 
-  // Delicate luminous contour mesh echoing topographic map lines
+  // Delicate contour wireframe layered softly over the map texture
   scene.add(new THREE.Mesh(
     geom,
     new THREE.MeshBasicMaterial({
       color: 0xb7d4c0,
       wireframe: true,
       transparent: true,
-      opacity: 0.045
+      opacity: 0.035
     })
   ));
 }
