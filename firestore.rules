@@ -8,21 +8,23 @@ rules_version = '2';
 //
 // Collection: junctions
 // Document ID: {junctionId} (lowercase alphanumeric slug with hyphens, max 80 chars)
+// Access: public read; admin-only create, update, delete (live traffic status is derived purely from /reports)
 // Fields:
 //   - id: string (required, immutable, 1-80 chars, matches ^[a-z0-9-]+$ and junctionId) - slug identifier
-//   - name: string (required, immutable, 1-80 chars) - display name of junction
-//   - view: string (required, immutable, enum: 'town' | 'district') - map view scope
-//   - lat: number (required, immutable, -90..90) - latitude
-//   - lng: number (required, immutable, -180..180) - longitude
-//   - elevation: number (optional, immutable, -500..9000) - elevation in meters
-//   - status: string (required, enum: 'smooth' | 'slow' | 'jam' | 'blocked') - current traffic condition
-//   - reporters: int (required, == 1 on create, 1..1000000, +0 or +1 on update) - cumulative reporter count
-//   - alt: string (required, immutable, 0-200 chars) - alternate route or description
-//   - ownerUid: string (required, immutable, 1-128 chars, == request.auth.uid on create) - creator UID
-//   - updatedAt: int (required, > 0, within +/- 5m of request.time on create, monotonic & <= +5m on update) - epoch ms timestamp
+//   - name: string (required, 1-80 chars) - display name of junction
+//   - view: string (required, enum: 'town' | 'district') - map view scope
+//   - lat: number (required, -90..90) - latitude
+//   - lng: number (required, -180..180) - longitude
+//   - elevation: number (optional, -500..9000) - elevation in meters
+//   - status: string (required, enum: 'smooth' | 'slow' | 'jam' | 'blocked') - baseline traffic condition
+//   - reporters: int (required, == 1 on create, 1..1000000) - reporter count
+//   - alt: string (required, 0-200 chars) - alternate route or description
+//   - ownerUid: string (required, 1-128 chars, == request.auth.uid on create) - creator UID
+//   - updatedAt: int (required, > 0, within +/- 5m of request.time on create) - epoch ms timestamp
 //
 // Collection: reports
 // Document ID: {reportId} (Firestore auto-generated ID)
+// Access: public read; authenticated create referencing existing junction; atomic single-vote confirm or author/admin resolve update; author/admin delete
 // Fields:
 //   - nodeId: string (required, immutable, 1-80 chars, matches ^[a-z0-9-]+$, must reference existing /junctions/{nodeId} on create) - target junction slug
 //   - nodeName: string (required, immutable, 1-80 chars) - target junction display name
@@ -32,18 +34,25 @@ rules_version = '2';
 //   - authorName: string (required, immutable, 1-60 chars) - display name of contributor
 //   - authorUid: string (required, immutable, 1-128 chars, == request.auth.uid on create) - contributor UID
 //   - createdAt: int (required, immutable, > 0, within +/- 5m of request.time on create) - epoch ms timestamp
-//   - expiresAt: timestamp (optional, immutable, > request.time and <= request.time + 6d on create) - TTL auto-delete timestamp
-//   - votes: int (required, == 1 on create, >= 1, +1 only by non-author on confirm update) - confirmation count
-//   - resolved: bool (required, == false on create; any signed-in user may resolve false->true, only author may reopen true->false) - resolution state
+//   - expiresAt: timestamp (required on create, > request.time and <= request.time + 6d on create; optional in update validator for legacy pre-TTL reports) - TTL auto-delete timestamp
+//   - votes: int (required, == 1 on create, >= 1, +1 only by non-author with atomic confirmations/{uid} doc) - confirmation count
+//   - resolved: bool (required, == false on create; author or admin may toggle true/false) - resolution state
 //   - lat: number (optional, immutable, -90..90) - optional latitude (must pair with lng)
 //   - lng: number (optional, immutable, -180..180) - optional longitude (must pair with lat)
 //
+// Subcollection: reports/{reportId}/confirmations
+// Document ID: {uid} (Firebase Auth UID of confirming user; must differ from report authorUid)
+// Access: owner get only; list disabled (no voter UID enumeration); create-only; no update/delete
+// Fields:
+//   - createdAt: int (required, immutable, within +/- 5m of request.time) - epoch ms confirmation timestamp
+//
 // Collection: trips
 // Document ID: {tripId} (Firestore auto-generated ID)
+// Access: public read; authenticated create referencing existing origin/destination junctions; author/admin update (endTime/status/note only) and delete
 // Fields:
-//   - fromId: string (required, immutable, 1-80 chars, matches ^[a-z0-9-]+$, != toId) - origin junction slug
+//   - fromId: string (required, immutable, 1-80 chars, matches ^[a-z0-9-]+$, != toId, must reference existing /junctions/{fromId} on create) - origin junction slug
 //   - fromName: string (required, immutable, 1-80 chars) - origin display name
-//   - toId: string (required, immutable, 1-80 chars, matches ^[a-z0-9-]+$, != fromId) - destination junction slug
+//   - toId: string (required, immutable, 1-80 chars, matches ^[a-z0-9-]+$, != fromId, must reference existing /junctions/{toId} on create) - destination junction slug
 //   - toName: string (required, immutable, 1-80 chars) - destination display name
 //   - startTime: int (required, immutable, epoch ms within [-1d, +5d] of request.time on create) - planned/actual start
 //   - endTime: int (required, epoch ms, > startTime and <= startTime + 24h) - tentative arrival
@@ -54,7 +63,11 @@ rules_version = '2';
 //   - createdAt: int (required, immutable, > 0, within +/- 5m of request.time on create) - epoch ms timestamp
 //   - expiresAt: timestamp (required, immutable, > request.time and <= request.time + 6d on create) - TTL auto-delete timestamp
 //
-// No PII (emails, phone numbers, addresses) is stored in any collection.
+// Admin-only collections:
+//   - /admin/{document=**}: read/write restricted strictly to isAdmin() (verified bootstrap owner email)
+//   - /config/{document=**}: read/write restricted strictly to isAdmin() (verified bootstrap owner email)
+//
+// No PII (emails, phone numbers, addresses) is stored in any public collection.
 // Public read (get, list) is explicitly required for /junctions, /reports, and /trips
 // so the community traffic map, feed, and route schedule render immediately without a login wall.
 //
@@ -69,6 +82,10 @@ service cloud.firestore {
 
     function isAuthenticated() {
       return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && request.auth.token.email_verified == true && request.auth.token.email == 'shiwathr@gmail.com';
     }
 
     function isValidTrafficStatus(status) {
@@ -151,22 +168,11 @@ service cloud.firestore {
         && data.updatedAt is int && data.updatedAt > 0;
     }
 
-    function isValidJunctionUpdate() {
-      let allowedChangedFields = ['status', 'reporters', 'updatedAt'];
-      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowedChangedFields)
-        && isValidTrafficStatus(request.resource.data.status)
-        && request.resource.data.reporters is int
-        && request.resource.data.reporters >= resource.data.reporters
-        && request.resource.data.reporters <= resource.data.reporters + 1
-        && request.resource.data.updatedAt is int
-        && request.resource.data.updatedAt >= resource.data.updatedAt
-        && request.resource.data.updatedAt <= request.time.toMillis() + 300000;
-    }
-
     function isValidReport(data) {
       let requiredFields = [
         'nodeId', 'nodeName', 'status', 'hazard', 'note',
-        'authorName', 'authorUid', 'createdAt', 'votes', 'resolved'
+        'authorName', 'authorUid', 'createdAt',
+        'votes', 'resolved'
       ];
       let allowedFields = [
         'nodeId', 'nodeName', 'status', 'hazard', 'note',
@@ -192,22 +198,20 @@ service cloud.firestore {
         && (!('lng' in data) || isValidLng(data.lng));
     }
 
-    function isConfirmReportUpdate() {
+    function isConfirmReportUpdate(reportId) {
       return request.auth.uid != resource.data.authorUid
+        && resource.data.resolved == false
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votes'])
         && request.resource.data.votes is int
-        && request.resource.data.votes == resource.data.votes + 1;
+        && request.resource.data.votes == resource.data.votes + 1
+        && !exists(/databases/$(database)/documents/reports/$(reportId)/confirmations/$(request.auth.uid))
+        && existsAfter(/databases/$(database)/documents/reports/$(reportId)/confirmations/$(request.auth.uid));
     }
 
     function isResolveReportUpdate() {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['resolved'])
         && request.resource.data.resolved is bool
-        && (
-          (resource.data.resolved == false && request.resource.data.resolved == true)
-          || (resource.data.resolved == true
-              && request.resource.data.resolved == false
-              && resource.data.authorUid == request.auth.uid)
-        );
+        && (resource.data.authorUid == request.auth.uid || isAdmin());
     }
 
     function isValidTrip(data) {
@@ -240,26 +244,27 @@ service cloud.firestore {
     // Collection Rules
     // ===============================================================
 
-    // Public-read community traffic junctions
+    // Public-read community traffic junctions (official list managed strictly by admins)
     match /junctions/{junctionId} {
       allow read: if true;
 
-      allow create: if isAuthenticated()
+      allow create: if isAdmin()
         && isValidJunction(request.resource.data)
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.id == junctionId
         && request.resource.data.reporters == 1
         && isRecentEpochMs(request.resource.data.updatedAt);
 
-      allow update: if isAuthenticated()
+      allow update: if isAdmin()
         && isValidJunction(request.resource.data)
-        && isValidJunctionUpdate();
+        && request.resource.data.id == junctionId
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.ownerUid == resource.data.ownerUid;
 
-      allow delete: if isAuthenticated()
-        && resource.data.ownerUid == request.auth.uid;
+      allow delete: if isAdmin();
     }
 
-    // Public-read community traffic reports
+    // Public-read community traffic reports (auto-expire within 6 days via required TTL on create)
     match /reports/{reportId} {
       allow read: if true;
 
@@ -269,18 +274,36 @@ service cloud.firestore {
         && request.resource.data.votes == 1
         && request.resource.data.resolved == false
         && isRecentEpochMs(request.resource.data.createdAt)
-        && (!('expiresAt' in request.resource.data) || isValidTtlExpiry(request.resource.data.expiresAt))
+        && 'expiresAt' in request.resource.data
+        && isValidTtlExpiry(request.resource.data.expiresAt)
         && exists(/databases/$(database)/documents/junctions/$(request.resource.data.nodeId));
 
       allow update: if isAuthenticated()
         && isValidReport(request.resource.data)
-        && (isConfirmReportUpdate() || isResolveReportUpdate());
+        && (isConfirmReportUpdate(reportId) || isResolveReportUpdate());
 
       allow delete: if isAuthenticated()
-        && resource.data.authorUid == request.auth.uid;
+        && (resource.data.authorUid == request.auth.uid || isAdmin());
+
+      // Per-user confirmation marker preventing duplicate vote inflation
+      match /confirmations/{uid} {
+        allow get: if isAuthenticated() && request.auth.uid == uid;
+        allow list: if false;
+
+        allow create: if isAuthenticated()
+          && request.auth.uid == uid
+          && hasRequiredFields(request.resource.data, ['createdAt'])
+          && hasOnlyAllowedFields(request.resource.data, ['createdAt'])
+          && isRecentEpochMs(request.resource.data.createdAt)
+          && exists(/databases/$(database)/documents/reports/$(reportId))
+          && get(/databases/$(database)/documents/reports/$(reportId)).data.authorUid != request.auth.uid
+          && get(/databases/$(database)/documents/reports/$(reportId)).data.resolved == false;
+
+        allow update, delete: if false;
+      }
     }
 
-    // Public-read traveler route logs (auto-expire after 5 days via TTL)
+    // Public-read traveler route logs (auto-expire after 5 days via required TTL)
     match /trips/{tripId} {
       allow read: if true;
 
@@ -290,15 +313,26 @@ service cloud.firestore {
         && isRecentEpochMs(request.resource.data.createdAt)
         && request.resource.data.startTime >= request.time.toMillis() - 86400000
         && request.resource.data.startTime <= request.time.toMillis() + 5 * 86400000
-        && isValidTtlExpiry(request.resource.data.expiresAt);
+        && isValidTtlExpiry(request.resource.data.expiresAt)
+        && exists(/databases/$(database)/documents/junctions/$(request.resource.data.fromId))
+        && exists(/databases/$(database)/documents/junctions/$(request.resource.data.toId));
 
       allow update: if isAuthenticated()
-        && resource.data.authorUid == request.auth.uid
+        && (resource.data.authorUid == request.auth.uid || isAdmin())
         && isValidTrip(request.resource.data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['endTime', 'status', 'note']);
 
       allow delete: if isAuthenticated()
-        && resource.data.authorUid == request.auth.uid;
+        && (resource.data.authorUid == request.auth.uid || isAdmin());
+    }
+
+    // Explicit admin-only collections
+    match /admin/{document=**} {
+      allow read, write: if isAdmin();
+    }
+
+    match /config/{document=**} {
+      allow read, write: if isAdmin();
     }
 
     // Default deny all other paths

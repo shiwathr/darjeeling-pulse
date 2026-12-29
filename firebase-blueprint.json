@@ -35,10 +35,19 @@
         "expiresAt": { "type": "string", "description": "Firestore Timestamp set to 5 days after creation for automatic TTL deletion." },
         "votes": { "type": "number" },
         "resolved": { "type": "boolean" },
-        "lat": { "type": "number" },
-        "lng": { "type": "number" }
+        "lat": { "type": "number", "description": "Approximate latitude rounded to 3 decimal places (~110 m)." },
+        "lng": { "type": "number", "description": "Approximate longitude rounded to 3 decimal places (~110 m)." }
       },
-      "required": ["nodeId", "nodeName", "status", "hazard", "note", "authorName", "authorUid", "createdAt", "votes", "resolved"]
+      "required": ["nodeId", "nodeName", "status", "hazard", "note", "authorName", "authorUid", "createdAt", "expiresAt", "votes", "resolved"]
+    },
+    "ReportConfirmation": {
+      "title": "ReportConfirmation",
+      "description": "Immutable per-user confirmation receipt preventing duplicate votes without exposing voter lists.",
+      "type": "object",
+      "properties": {
+        "createdAt": { "type": "number" }
+      },
+      "required": ["createdAt"]
     },
     "TripLog": {
       "title": "TripLog",
@@ -64,15 +73,19 @@
   "firestore": {
     "/junctions/{junctionId}": {
       "schema": "Junction",
-      "description": "Community-monitored Darjeeling traffic junctions (public read, authenticated write)."
+      "description": "Official Darjeeling traffic junctions (public read, admin-only write)."
     },
     "/reports/{reportId}": {
       "schema": "TrafficReport",
-      "description": "Live traffic updates submitted by authenticated Google Sign-In contributors (auto-deleted after 5 days)."
+      "description": "Live traffic updates submitted by authenticated Google Sign-In contributors (auto-deleted after 5 days via Firestore TTL)."
+    },
+    "/reports/{reportId}/confirmations/{uid}": {
+      "schema": "ReportConfirmation",
+      "description": "Private single-vote confirmation receipts (owner get only, list denied, immutable)."
     },
     "/trips/{tripId}": {
       "schema": "TripLog",
-      "description": "Traveler-submitted route schedules with start and tentative end timestamps (auto-deleted after 5 days)."
+      "description": "Traveler-submitted route schedules with start and tentative end timestamps (auto-deleted after 5 days via Firestore TTL)."
     }
   }
 }

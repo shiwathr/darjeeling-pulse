@@ -1135,7 +1135,9 @@ body.state-app .tracker-screen {
 .badge-slow { background: var(--slow-bg); color: #fcd34d; }
 .badge-jam { background: var(--jam-bg); color: #fdba74; }
 .badge-blocked { background: var(--blocked-bg); color: #fca5a5; }
+.badge-unknown { background: rgba(100, 116, 139, 0.24); color: #cbd5e1; }
 .badge-hazard { background: rgba(192, 132, 252, 0.2); color: #e9d5ff; }
+.dot.unknown { background: #64748b; }
 
 /* Buttons */
 .btn {

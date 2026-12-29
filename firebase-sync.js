@@ -14,6 +14,7 @@ import {
   addDoc,
   updateDoc,
   deleteDoc,
+  writeBatch,
   increment,
   onSnapshot,
   query,
@@ -38,27 +39,37 @@ let db = null;
 let unsubJunctions = null;
 let unsubReports = null;
 let unsubBlocked = null;
+let unsubTrips = null;
 
+// Privacy helper: round GPS coordinates to ~110 m (3 decimal places) for public road reports
+function roundApproxCoord(val) {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return null;
+  return Math.round(val * 1000) / 1000;
+}
+
+// Privacy helper: expose only a short first name, never an email address
+function safeDisplayName(user, fallback = 'Contributor') {
+  const raw = String(user?.displayName || '').trim();
+  if (!raw || raw.includes('@')) return fallback;
+  return raw.split(/\s+/)[0].slice(0, 30) || fallback;
+}
+
+// Security helper: never log or surface personal emails, UIDs, or provider metadata
 function handleFirestoreError(error, operationType, path) {
-  const u = auth?.currentUser;
-  const errInfo = {
-    error: error instanceof Error ? error.message : String(error),
-    operationType,
-    path,
-    authInfo: {
-      userId: u?.uid || null,
-      email: u?.email || null,
-      emailVerified: u?.emailVerified ?? null,
-      isAnonymous: u?.isAnonymous ?? null,
-      tenantId: u?.tenantId || null,
-      providerInfo: u?.providerData?.map((p) => ({
-        providerId: p.providerId,
-        email: p.email
-      })) || []
-    }
+  const code = error?.code || 'firestore-error';
+  const safeMsgMap = {
+    'permission-denied': 'You do not have permission for this action.',
+    'unauthenticated': 'Please sign in with Google to continue.',
+    'unavailable': 'Network unavailable — please try again shortly.',
+    'resource-exhausted': 'Too many requests right now — please wait a moment.',
+    'already-exists': 'You have already submitted this action.'
   };
-  console.error('Firestore Error:', JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
+  const message = safeMsgMap[code] || 'Could not complete the request. Please try again.';
+  console.warn(`Firestore ${operationType} failed (${code}) at ${path}`);
+  const wrapped = new Error(message);
+  wrapped.code = code;
+  wrapped.operationType = operationType;
+  throw wrapped;
 }
 
 async function initFirebase(callbacks = {}) {
@@ -80,13 +91,11 @@ async function initFirebase(callbacks = {}) {
 
     return { ready: true, config };
   } catch (err) {
-    console.warn('Firebase init skipped (offline or static preview):', err);
+    console.warn('Firebase init skipped (offline or static preview):', err?.message || err);
     callbacks.onOffline?.(err);
     return { ready: false, error: err };
   }
 }
-
-let unsubTrips = null;
 
 function isNotExpired(item) {
   const cutoff = Date.now() - TTL_DAYS_MS;
@@ -112,8 +121,7 @@ function subscribePublicData(callbacks) {
       callbacks.onJunctions?.(items);
     },
     (err) => {
-      console.warn('Junctions listener error:', err.message);
-      try { handleFirestoreError(err, 'list', 'junctions'); } catch {}
+      console.warn('Junctions listener error:', err?.code || err?.message);
     }
   );
 
@@ -146,8 +154,7 @@ function subscribePublicData(callbacks) {
       emitReports();
     },
     (err) => {
-      console.warn('Reports listener error:', err.message);
-      try { handleFirestoreError(err, 'list', 'reports'); } catch {}
+      console.warn('Reports listener error:', err?.code || err?.message);
     }
   );
 
@@ -171,8 +178,7 @@ function subscribePublicData(callbacks) {
       emitReports();
     },
     (err) => {
-      console.warn('Blocked roads listener error:', err.message);
-      try { handleFirestoreError(err, 'list', 'reports'); } catch {}
+      console.warn('Blocked roads listener error:', err?.code || err?.message);
     }
   );
 
@@ -194,8 +200,7 @@ function subscribePublicData(callbacks) {
       callbacks.onTrips?.(items);
     },
     (err) => {
-      console.warn('Trips listener error:', err.message);
-      try { handleFirestoreError(err, 'list', 'trips'); } catch {}
+      console.warn('Trips listener error:', err?.code || err?.message);
     }
   );
 }
@@ -209,7 +214,17 @@ async function signInWithGoogle() {
     return result.user;
   } catch (err) {
     const code = err?.code || '';
-    const wrapped = new Error(err?.message || 'Google Sign-In failed');
+    const friendly =
+      code === 'auth/unauthorized-domain'
+        ? 'This domain is not yet authorized for Google Sign-In.'
+        : code === 'auth/popup-blocked'
+          ? 'Sign-in popup was blocked by your browser.'
+          : code === 'auth/popup-closed-by-user'
+            ? 'Sign-in window was closed before completing.'
+            : code === 'auth/network-request-failed'
+              ? 'Network error during sign-in. Check your connection.'
+              : 'Google Sign-In failed. Please try again.';
+    const wrapped = new Error(friendly);
     wrapped.code = code;
     wrapped.needsBrowserLink =
       window.self !== window.top ||
@@ -242,53 +257,25 @@ async function saveReportAndJunction(reportPayload, junctionPayload) {
   const user = await ensureSignedIn();
   const now = Math.floor(Date.now());
 
-  if (junctionPayload?.id) {
-    const jRef = doc(db, 'junctions', junctionPayload.id);
-    const jData = {
-      id: junctionPayload.id,
-      name: String(junctionPayload.name).slice(0, 80),
-      view: junctionPayload.view === 'district' ? 'district' : 'town',
-      lat: Number(junctionPayload.lat),
-      lng: Number(junctionPayload.lng),
-      elevation: Number(junctionPayload.elevation) || 0,
-      status: reportPayload.status,
-      reporters: 1,
-      alt: String(junctionPayload.alt || 'Community junction').slice(0, 200),
-      ownerUid: user.uid,
-      updatedAt: now
-    };
-    try {
-      await setDoc(jRef, jData, { merge: false });
-    } catch (err) {
-      // Existing junction owned by another user or already created: update status/reporters/updatedAt only
-      try {
-        await updateDoc(jRef, {
-          status: reportPayload.status,
-          reporters: increment(1),
-          updatedAt: now
-        });
-      } catch (updateErr) {
-        handleFirestoreError(updateErr, 'update', `junctions/${junctionPayload.id}`);
-      }
-    }
-  }
-
   const reportData = {
     nodeId: String(reportPayload.nodeId).slice(0, 80),
     nodeName: String(reportPayload.nodeName).slice(0, 80),
     status: reportPayload.status,
     hazard: String(reportPayload.hazard || '').slice(0, 60),
     note: String(reportPayload.note || '').slice(0, 200),
-    authorName: String(user.displayName || 'Contributor').slice(0, 60),
+    authorName: safeDisplayName(user, 'Contributor'),
     authorUid: user.uid,
     createdAt: now,
     expiresAt: Timestamp.fromMillis(now + TTL_DAYS_MS),
     votes: 1,
     resolved: false
   };
-  if (typeof reportPayload.lat === 'number' && typeof reportPayload.lng === 'number') {
-    reportData.lat = reportPayload.lat;
-    reportData.lng = reportPayload.lng;
+
+  const approxLat = roundApproxCoord(reportPayload.lat);
+  const approxLng = roundApproxCoord(reportPayload.lng);
+  if (approxLat !== null && approxLng !== null) {
+    reportData.lat = approxLat;
+    reportData.lng = approxLng;
   }
 
   let reportRef;
@@ -334,31 +321,29 @@ async function addJunction(junctionPayload) {
 
 async function confirmReport(docId) {
   if (!db || !docId) return;
-  await ensureSignedIn();
+  const user = await ensureSignedIn();
+  const now = Math.floor(Date.now());
+  const reportRef = doc(db, 'reports', docId);
+  const confirmRef = doc(db, 'reports', docId, 'confirmations', user.uid);
   try {
-    await updateDoc(doc(db, 'reports', docId), { votes: increment(1) });
+    // Atomic batch enforces strictly one confirmation per user per report in firestore.rules
+    const batch = writeBatch(db);
+    batch.set(confirmRef, { createdAt: now });
+    batch.update(reportRef, { votes: increment(1) });
+    await batch.commit();
   } catch (err) {
     handleFirestoreError(err, 'update', `reports/${docId}`);
   }
 }
 
-async function toggleResolveReport(docId, nextResolved, nodeId) {
+async function toggleResolveReport(docId, nextResolved) {
   if (!db || !docId) return;
   await ensureSignedIn();
   try {
+    // Do NOT mutate /junctions status here — applySmartEstimates derives status from the newest open report
     await updateDoc(doc(db, 'reports', docId), { resolved: Boolean(nextResolved) });
   } catch (err) {
     handleFirestoreError(err, 'update', `reports/${docId}`);
-  }
-  if (nextResolved && nodeId) {
-    try {
-      await updateDoc(doc(db, 'junctions', nodeId), {
-        status: 'smooth',
-        updatedAt: Date.now()
-      });
-    } catch (err) {
-      console.warn('Could not reset junction status:', err.message);
-    }
   }
 }
 
@@ -375,7 +360,7 @@ async function saveTripLog(tripPayload) {
     endTime: Math.floor(Number(tripPayload.endTime)),
     status: tripPayload.status,
     note: String(tripPayload.note || '').slice(0, 160),
-    authorName: String(user.displayName || 'Traveler').slice(0, 60),
+    authorName: safeDisplayName(user, 'Traveler'),
     authorUid: user.uid,
     createdAt: now,
     expiresAt: Timestamp.fromMillis(now + TTL_DAYS_MS)
@@ -410,5 +395,7 @@ window.darjeelingFirebase = {
   deleteTripLog,
   addJunction,
   confirmReport,
-  toggleResolveReport
+  toggleResolveReport,
+  roundApproxCoord,
+  safeDisplayName
 };

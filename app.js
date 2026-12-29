@@ -4,6 +4,7 @@
   const STORAGE_KEY = 'darjeeling_pulse_focused_v3';
 
   const STATUS_META = {
+    unknown: { label: 'No report', color: '#64748b', badgeClass: 'badge-unknown', alert: false, delayMin: 0, rank: 0 },
     smooth: { label: 'Clear', color: '#34d399', badgeClass: 'badge-smooth', alert: false, delayMin: 0, rank: 1 },
     slow: { label: 'Slow', color: '#f59e0b', badgeClass: 'badge-slow', alert: false, delayMin: 8, rank: 2 },
     jam: { label: 'Heavy Jam', color: '#f97316', badgeClass: 'badge-jam', alert: true, delayMin: 18, rank: 3 },
@@ -12,20 +13,20 @@
 
   const DEFAULT_NODES = [
     // Town
-    { id: 'chowk-bazaar', name: 'Chowk Bazaar', view: 'town', lat: 27.0439, lng: 88.2660, elevation: 2042, status: 'jam', source: 'Peak estimate', reporters: 0, alt: 'Take HD Lama Rd or Gandhi Rd bypass to avoid the taxi stand.' },
-    { id: 'clubside', name: 'Clubside Junction', view: 'town', lat: 27.0413, lng: 88.2683, elevation: 2060, status: 'slow', source: 'Peak estimate', reporters: 0, alt: 'Use Judge Bazaar Rd toward Mall Road or Observatory Hill.' },
-    { id: 'hill-cart-darj', name: 'Darjeeling Station', view: 'town', lat: 27.0375, lng: 88.2627, elevation: 2076, status: 'smooth', source: 'Clear', reporters: 0, alt: 'Use Laden La Rd during school dispersal hours.' },
-    { id: 'kakjhora', name: 'Kakjhora Crossing', view: 'town', lat: 27.0308, lng: 88.2572, elevation: 2110, status: 'smooth', source: 'Clear', reporters: 0, alt: 'Watch for brief DHR Toy Train crossing holds.' },
-    { id: 'batasia-loop', name: 'Batasia Loop', view: 'town', lat: 27.0185, lng: 88.2484, elevation: 2190, status: 'slow', source: 'Peak estimate', reporters: 0, alt: 'Tourist bus queue likely; use Jorebunglow upper lane.' },
-    { id: 'ghoom', name: 'Ghoom / Jorebunglow', view: 'town', lat: 27.0086, lng: 88.2471, elevation: 2258, status: 'slow', source: 'Fog watch', reporters: 0, alt: 'Frequent fog & crossing queue. Consider Lebong Rd or Sukhiapokhri link.' },
-    { id: 'lebong', name: 'Lebong Cart Rd', view: 'town', lat: 27.0586, lng: 88.2692, elevation: 1850, status: 'smooth', source: 'Clear', reporters: 0, alt: 'Steady flow; watch narrow bends near St. Joseph’s.' },
+    { id: 'chowk-bazaar', name: 'Chowk Bazaar', view: 'town', lat: 27.0439, lng: 88.2660, elevation: 2042, status: 'unknown', source: 'No recent report', reporters: 0, alt: 'Take HD Lama Rd or Gandhi Rd bypass to avoid the taxi stand.' },
+    { id: 'clubside', name: 'Clubside Junction', view: 'town', lat: 27.0413, lng: 88.2683, elevation: 2060, status: 'unknown', source: 'No recent report', reporters: 0, alt: 'Use Judge Bazaar Rd toward Mall Road or Observatory Hill.' },
+    { id: 'hill-cart-darj', name: 'Darjeeling Station', view: 'town', lat: 27.0375, lng: 88.2627, elevation: 2076, status: 'unknown', source: 'No recent report', reporters: 0, alt: 'Use Laden La Rd during school dispersal hours.' },
+    { id: 'kakjhora', name: 'Kakjhora Crossing', view: 'town', lat: 27.0308, lng: 88.2572, elevation: 2110, status: 'unknown', source: 'No recent report', reporters: 0, alt: 'Watch for brief DHR Toy Train crossing holds.' },
+    { id: 'batasia-loop', name: 'Batasia Loop', view: 'town', lat: 27.0185, lng: 88.2484, elevation: 2190, status: 'unknown', source: 'No recent report', reporters: 0, alt: 'Tourist bus queue likely; use Jorebunglow upper lane.' },
+    { id: 'ghoom', name: 'Ghoom / Jorebunglow', view: 'town', lat: 27.0086, lng: 88.2471, elevation: 2258, status: 'unknown', source: 'No recent report', reporters: 0, alt: 'Frequent fog & crossing queue. Consider Lebong Rd or Sukhiapokhri link.' },
+    { id: 'lebong', name: 'Lebong Cart Rd', view: 'town', lat: 27.0586, lng: 88.2692, elevation: 1850, status: 'unknown', source: 'No recent report', reporters: 0, alt: 'Steady flow; watch narrow bends near St. Joseph’s.' },
     // District
-    { id: 'sonada', name: 'Sonada Bazaar', view: 'district', lat: 26.9585, lng: 88.2647, elevation: 1995, status: 'smooth', source: 'Clear', reporters: 0, alt: 'NH-110 clear; light mist common near monastery curve.' },
-    { id: 'kurseong', name: 'Kurseong Town', view: 'district', lat: 26.8821, lng: 88.2789, elevation: 1458, status: 'slow', source: 'Peak estimate', reporters: 0, alt: 'Take Rohini Rd or Pankhabari Rd to bypass town traffic.' },
-    { id: 'tindharia', name: 'Tindharia', view: 'district', lat: 26.8543, lng: 88.3340, elevation: 860, status: 'smooth', source: 'Clear', reporters: 0, alt: 'Watch hairpin bends descending toward Sukna.' },
-    { id: 'siliguri', name: 'Siliguri / NJP', view: 'district', lat: 26.7271, lng: 88.3953, elevation: 122, status: 'smooth', source: 'Clear', reporters: 0, alt: 'Standard flow toward Matigara and Sukna checkpost.' },
-    { id: 'mirik', name: 'Mirik Lake Rd', view: 'district', lat: 26.8906, lng: 88.1870, elevation: 1495, status: 'smooth', source: 'Clear', reporters: 0, alt: 'Scenic bypass to Darjeeling via Sukhiapokhri.' },
-    { id: 'sukhiapokhri', name: 'Sukhiapokhri', view: 'district', lat: 27.0044, lng: 88.1656, elevation: 2195, status: 'smooth', source: 'Clear', reporters: 0, alt: 'Keep fog lamps on near the upper ridge.' }
+    { id: 'sonada', name: 'Sonada Bazaar', view: 'district', lat: 26.9585, lng: 88.2647, elevation: 1995, status: 'unknown', source: 'No recent report', reporters: 0, alt: 'NH-110 clear; light mist common near monastery curve.' },
+    { id: 'kurseong', name: 'Kurseong Town', view: 'district', lat: 26.8821, lng: 88.2789, elevation: 1458, status: 'unknown', source: 'No recent report', reporters: 0, alt: 'Take Rohini Rd or Pankhabari Rd to bypass town traffic.' },
+    { id: 'tindharia', name: 'Tindharia', view: 'district', lat: 26.8543, lng: 88.3340, elevation: 860, status: 'unknown', source: 'No recent report', reporters: 0, alt: 'Watch hairpin bends descending toward Sukna.' },
+    { id: 'siliguri', name: 'Siliguri / NJP', view: 'district', lat: 26.7271, lng: 88.3953, elevation: 122, status: 'unknown', source: 'No recent report', reporters: 0, alt: 'Standard flow toward Matigara and Sukna checkpost.' },
+    { id: 'mirik', name: 'Mirik Lake Rd', view: 'district', lat: 26.8906, lng: 88.1870, elevation: 1495, status: 'unknown', source: 'No recent report', reporters: 0, alt: 'Scenic bypass to Darjeeling via Sukhiapokhri.' },
+    { id: 'sukhiapokhri', name: 'Sukhiapokhri', view: 'district', lat: 27.0044, lng: 88.1656, elevation: 2195, status: 'unknown', source: 'No recent report', reporters: 0, alt: 'Keep fog lamps on near the upper ridge.' }
   ];
 
   const CORRIDORS = [
@@ -38,6 +39,7 @@
   // Beyond this distance a GPS fix is not on any road we track
   const MAX_GPS_DISTANCE_KM = 15;
   const TTL_DAYS_MS = 5 * 24 * 60 * 60 * 1000;
+  const CONFIRMED_STORAGE_KEY = 'pulse_confirmed_reports_v1';
 
   let nodes = structuredClone(DEFAULT_NODES);
   let reports = [];
@@ -52,6 +54,11 @@
   let fogRiskHigh = false;
   let rainRiskHigh = false;
   let rainRiskMid = false;
+  let weatherStatus = 'loading';
+  let lastDataUpdatedAt = null;
+  let isSubmittingReport = false;
+  let isSubmittingTrip = false;
+  let confirmedIds = new Set();
   let map = null;
   let mapInitialized = false;
   let routesLayer = null;
@@ -95,11 +102,11 @@
   }
 
   function getWorstStatus(nodeIds) {
-    let worst = 'smooth';
+    let worst = 'unknown';
     nodeIds.forEach((id) => {
       const n = nodes.find((x) => x.id === id);
       if (!n) return;
-      if ((STATUS_META[n.status]?.rank || 0) > (STATUS_META[worst]?.rank || 0)) {
+      if ((STATUS_META[n.status]?.rank ?? 0) > (STATUS_META[worst]?.rank ?? 0)) {
         worst = n.status;
       }
     });
@@ -125,7 +132,12 @@
     return { node: best, distanceKm: bestDist };
   }
 
-  // Smart fallback estimation when no recent community report exists (IST time-of-day + live fog/rain risk)
+  // Honest status calculation distinguishing:
+  // 1) Independently confirmed report (votes >= 2)
+  // 2) Community live report (< 90 min, or active Blocked)
+  // 3) Live weather risk (fog / rain)
+  // 4) Time-of-day hill rush estimate (clearly labeled Est.)
+  // 5) Unknown / No recent report (never fabricated as verified Clear)
   function applySmartEstimates() {
     const istHour = Number(new Intl.DateTimeFormat('en-US', {
       timeZone: 'Asia/Kolkata',
@@ -143,52 +155,83 @@
       // "Blocked" holds until cleared; other statuses fade after 90 minutes. A cleared block
       // still counts here so that it also retires older duplicate reports of the same block.
       const latestReport = reports
-        .filter((r) => r.nodeId === node.id && STATUS_META[r.status] && (!r.resolved || r.status === 'blocked'))
+        .filter((r) => r.nodeId === node.id && STATUS_META[r.status] && r.status !== 'unknown' && (!r.resolved || r.status === 'blocked'))
         .reduce((best, r) => (!best || r.createdAt > best.createdAt ? r : best), null);
       if (latestReport && !latestReport.resolved &&
           (latestReport.status === 'blocked' || latestReport.createdAt >= freshCutoff)) {
         node.status = latestReport.status;
-        node.source = 'Live report';
+        node.source = (Number(latestReport.votes) || 1) >= 2 ? 'Confirmed report' : 'Live report';
+        node.confidence = (Number(latestReport.votes) || 1) >= 2 ? 'confirmed' : 'community';
+        node.lastReportAt = latestReport.createdAt;
         return;
       }
 
-      let est = 'smooth';
-      let source = 'Clear';
+      let est = 'unknown';
+      let source = 'No recent report';
+      let confidence = 'unknown';
 
       if ((isMorningPeak || isEveningPeak) && ['chowk-bazaar', 'clubside', 'kurseong'].includes(node.id)) {
         est = 'slow';
         source = 'Peak estimate';
+        confidence = 'estimated';
       }
       if (isSchoolRush && ['chowk-bazaar', 'kakjhora', 'batasia-loop'].includes(node.id)) {
         est = 'slow';
         source = 'School rush est.';
+        confidence = 'estimated';
       }
       if (fogRiskHigh && (Number(node.elevation) || 0) >= 2000) {
-        est = node.id === 'ghoom' ? 'slow' : est;
-        source = 'Fog risk';
+        if (node.id === 'ghoom') est = 'slow';
+        source = 'Fog risk (weather)';
+        confidence = 'weather';
       }
       if ((rainRiskHigh || rainRiskMid) && ['tindharia', 'sonada', 'ghoom', 'kurseong'].includes(node.id)) {
-        if (est === 'smooth') est = 'slow';
+        if (est === 'unknown' || est === 'smooth') est = 'slow';
         source = 'Wet road risk';
+        confidence = 'weather';
       }
 
       node.status = est;
       node.source = source;
+      node.confidence = confidence;
+      node.lastReportAt = null;
     });
   }
 
   function isFreshWithin5Days(item) {
     const cutoff = Date.now() - TTL_DAYS_MS;
+    if (item?.expiresAt && typeof item.expiresAt.toMillis === 'function') {
+      return item.expiresAt.toMillis() > Date.now();
+    }
     return (Number(item?.createdAt) || 0) >= cutoff;
+  }
+
+  function stripPrivateFields(item) {
+    if (!item || typeof item !== 'object') return item;
+    const { authorUid, email, ...safe } = item;
+    return safe;
   }
 
   function loadCache() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return;
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed.reports)) reports = parsed.reports.filter(isFreshWithin5Days);
-      if (Array.isArray(parsed.trips)) trips = parsed.trips.filter(isFreshWithin5Days);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.reports)) reports = parsed.reports.filter(isFreshWithin5Days);
+        if (Array.isArray(parsed.trips)) trips = parsed.trips.filter(isFreshWithin5Days);
+        if (typeof parsed.lastDataUpdatedAt === 'number') lastDataUpdatedAt = parsed.lastDataUpdatedAt;
+      }
+      const confRaw = localStorage.getItem(CONFIRMED_STORAGE_KEY);
+      if (confRaw) {
+        const arr = JSON.parse(confRaw);
+        if (Array.isArray(arr)) confirmedIds = new Set(arr.slice(-100));
+      }
+    } catch {}
+  }
+
+  function saveConfirmedIds() {
+    try {
+      localStorage.setItem(CONFIRMED_STORAGE_KEY, JSON.stringify([...confirmedIds].slice(-100)));
     } catch {}
   }
 
@@ -197,8 +240,11 @@
       reports = reports.filter(isFreshWithin5Days);
       trips = trips.filter(isFreshWithin5Days);
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        reports: reports.filter((r, i) => i < 40 || (r.status === 'blocked' && !r.resolved)),
-        trips: trips.slice(0, 30)
+        reports: reports
+          .filter((r, i) => i < 40 || (r.status === 'blocked' && !r.resolved))
+          .map(stripPrivateFields),
+        trips: trips.slice(0, 30).map(stripPrivateFields),
+        lastDataUpdatedAt
       }));
     } catch {}
   }
@@ -339,22 +385,35 @@
     const smooth = nodes.filter((n) => n.status === 'smooth').length;
     const slow = nodes.filter((n) => n.status === 'slow' || n.status === 'jam').length;
     const blocked = nodes.filter((n) => n.status === 'blocked').length;
+    const liveReported = nodes.filter((n) => n.confidence === 'community' || n.confidence === 'confirmed').length;
 
     document.getElementById('w-smooth').textContent = smooth;
     document.getElementById('w-slow').textContent = slow;
     document.getElementById('w-blocked').textContent = blocked;
 
-    // Live Traffic Load % weighted by junction severity across the hill network
+    // Live Traffic Load % weighted only by known/estimated junction severity
     const weightMap = { smooth: 12, slow: 52, jam: 82, blocked: 100 };
-    const totalW = nodes.reduce((acc, n) => acc + (weightMap[n.status] ?? 15), 0);
-    const loadPct = nodes.length ? Math.round(totalW / nodes.length) : 0;
+    const knownNodes = nodes.filter((n) => n.status !== 'unknown');
     const loadEl = document.getElementById('w-load');
-    if (loadEl) loadEl.textContent = `${loadPct}%`;
+    if (loadEl) {
+      if (knownNodes.length === 0) {
+        loadEl.textContent = '—';
+      } else {
+        const totalW = knownNodes.reduce((acc, n) => acc + (weightMap[n.status] ?? 15), 0);
+        loadEl.textContent = `${Math.round(totalW / knownNodes.length)}%`;
+      }
+    }
 
-    const hotspot = [...nodes].sort((a, b) => (STATUS_META[b.status]?.rank || 0) - (STATUS_META[a.status]?.rank || 0))[0];
+    const hotspot = [...nodes].sort((a, b) => (STATUS_META[b.status]?.rank ?? 0) - (STATUS_META[a.status]?.rank ?? 0))[0];
     const nextEl = document.getElementById('welcome-next');
-    if (nextEl && hotspot) {
-      nextEl.textContent = `NH-110 Hills · Watch: ${hotspot.name}`;
+    if (nextEl) {
+      if (liveReported === 0 && knownNodes.length === 0) {
+        nextEl.textContent = 'No recent reports · Tap Report Jam to contribute';
+      } else if (hotspot && hotspot.status !== 'unknown') {
+        nextEl.textContent = `NH-110 Hills · Watch: ${hotspot.name} (${hotspot.source})`;
+      } else {
+        nextEl.textContent = 'NH-110 Hills · Waiting for live reports';
+      }
     }
 
     const sumEl = document.getElementById('welcome-summary');
@@ -369,8 +428,12 @@
         sumEl.textContent = `${slow} slow / jam`;
         if (liveRow) liveRow.className = 'welcome-live-row is-slow';
         if (liveDot) liveDot.className = 'live-dot slow';
-      } else {
+      } else if (liveReported > 0) {
         sumEl.textContent = 'Smooth flow';
+        if (liveRow) liveRow.className = 'welcome-live-row';
+        if (liveDot) liveDot.className = 'live-dot';
+      } else {
+        sumEl.textContent = 'No recent reports';
         if (liveRow) liveRow.className = 'welcome-live-row';
         if (liveDot) liveDot.className = 'live-dot';
       }
@@ -379,6 +442,22 @@
     const activeCount = reports.filter((r) => !r.resolved).length + trips.filter((t) => (t.endTime || 0) >= Date.now() - 2 * 3600000).length;
     const badge = document.getElementById('drawer-count');
     if (badge) badge.textContent = activeCount;
+    renderLastUpdated();
+  }
+
+  function renderLastUpdated() {
+    const el = document.getElementById('drawer-last-updated');
+    if (!el) return;
+    if (!lastDataUpdatedAt) {
+      el.textContent = navigator.onLine
+        ? 'Last updated: waiting for live feed'
+        : 'Offline mode — showing saved updates';
+      return;
+    }
+    const clock = new Date(lastDataUpdatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    el.textContent = navigator.onLine
+      ? `Last updated: ${clock} (${formatAgo(lastDataUpdatedAt)})`
+      : `Offline · Last synced: ${clock}`;
   }
 
   function getCorridorMetrics(corridor) {
@@ -399,16 +478,25 @@
     if (!el) return;
     el.innerHTML = CORRIDORS.map((c) => {
       const worst = getWorstStatus(c.nodeIds);
-      const meta = STATUS_META[worst] || STATUS_META.smooth;
+      const meta = STATUS_META[worst] || STATUS_META.unknown;
       const metrics = getCorridorMetrics(c);
       const eta = formatDuration(metrics.baseMin + meta.delayMin);
       const distTxt = metrics.distanceKm ? `${metrics.distanceKm} km · ` : '';
-      const delayTxt = meta.delayMin > 0 ? `+${meta.delayMin}m` : 'On time';
+      const hasLive = c.nodeIds.some((id) => {
+        const n = nodes.find((x) => x.id === id);
+        return n && (n.confidence === 'community' || n.confidence === 'confirmed');
+      });
+      const statusLabel = worst === 'unknown'
+        ? 'Not verified'
+        : (hasLive ? meta.label : `${meta.label} (est.)`);
+      const delayTxt = worst === 'unknown'
+        ? 'Typical time'
+        : (meta.delayMin > 0 ? `+${meta.delayMin}m` : 'On time');
       return `
         <article class="corridor-card" data-corridor="${esc(c.id)}">
           <div class="corridor-top">
             <h3 class="corridor-name">${esc(c.name)}</h3>
-            <span class="badge ${meta.badgeClass}">${esc(meta.label)}</span>
+            <span class="badge ${meta.badgeClass}">${esc(statusLabel)}</span>
           </div>
           <p class="corridor-meta"><strong>${esc(eta)}</strong> (${esc(delayTxt)}) · ${esc(distTxt)}${esc(c.bypass)}</p>
         </article>
@@ -502,23 +590,32 @@
     }
 
     container.innerHTML = list.map((r) => {
-      const meta = STATUS_META[r.status] || STATUS_META.smooth;
+      const meta = STATUS_META[r.status] || STATUS_META.unknown;
       const hazard = r.hazard ? `<span class="badge badge-hazard">${esc(r.hazard)}</span>` : '';
+      const key = String(r.docId || r.id);
+      const isOwner = Boolean(currentUser?.uid && r.authorUid && r.authorUid === currentUser.uid);
+      const isConfirmed = confirmedIds.has(key);
+      const isStale = r.status !== 'blocked' && !r.resolved && (Date.now() - (r.createdAt || 0) > 90 * 60 * 1000);
+      const staleTag = isStale ? '<span class="badge badge-unknown">Stale</span>' : '';
       return `
         <div class="feed-item ${r.resolved ? 'resolved' : ''}">
           <div class="feed-main">
             <div class="feed-top">
               <span class="badge ${meta.badgeClass}">${esc(meta.label)}</span>
               ${hazard}
+              ${staleTag}
               <span class="feed-node">${esc(r.nodeName)}</span>
               <span class="feed-time">· ${esc(formatAgo(r.createdAt))}</span>
             </div>
             <p class="feed-note">${esc(r.note || 'Road status updated.')}</p>
-            ${typeof r.lat === 'number' ? `<button class="link-btn" type="button" data-focus="${esc(r.docId || r.id)}">View GPS spot</button>` : ''}
+            ${typeof r.lat === 'number' ? `<button class="link-btn" type="button" data-focus="${esc(key)}">View approx. area</button>` : ''}
           </div>
           <div class="feed-actions">
-            <button class="btn btn-soft btn-sm" type="button" data-confirm="${esc(r.docId || r.id)}">👍 ${Number(r.votes) || 0}</button>
-            <button class="btn btn-soft btn-sm" type="button" data-clear="${esc(r.docId || r.id)}">${r.resolved ? 'Reopen' : 'Clear'}</button>
+            <button class="btn btn-soft btn-sm" type="button" data-confirm="${esc(key)}" ${isOwner || isConfirmed ? 'disabled aria-pressed="true"' : 'aria-pressed="false"'} title="${isOwner ? 'Your report' : (isConfirmed ? 'Already confirmed' : 'Confirm this report')}">👍 ${Number(r.votes) || 0}</button>
+            ${isOwner
+              ? `<button class="btn btn-soft btn-sm" type="button" data-clear="${esc(key)}">${r.resolved ? 'Reopen' : 'Clear'}</button>`
+              : `<button class="btn btn-soft btn-sm" type="button" data-update-node="${esc(r.nodeId)}">Update</button>`
+            }
           </div>
         </div>
       `;
@@ -528,15 +625,30 @@
       btn.addEventListener('click', async () => {
         const key = btn.dataset.confirm;
         const item = reports.find((r) => String(r.docId || r.id) === key);
-        if (!item) return;
+        if (!item || confirmedIds.has(key)) return;
+        if (currentUser?.uid && item.authorUid === currentUser.uid) {
+          showToast('You cannot confirm your own report.');
+          return;
+        }
+        btn.disabled = true;
         if (window.darjeelingFirebase && item.docId) {
           try {
             await window.darjeelingFirebase.confirmReport(item.docId);
+            confirmedIds.add(key);
+            saveConfirmedIds();
             showToast('Confirmed live.');
           } catch (err) {
+            if (err?.code === 'already-exists' || err?.code === 'permission-denied') {
+              confirmedIds.add(key);
+              saveConfirmedIds();
+            } else {
+              btn.disabled = false;
+            }
             handleAuthError(err);
           }
         } else {
+          confirmedIds.add(key);
+          saveConfirmedIds();
           item.votes = (Number(item.votes) || 0) + 1;
           saveCache();
           renderFeed();
@@ -551,11 +663,13 @@
         const item = reports.find((r) => String(r.docId || r.id) === key);
         if (!item) return;
         const next = !item.resolved;
+        btn.disabled = true;
         if (window.darjeelingFirebase && item.docId) {
           try {
-            await window.darjeelingFirebase.toggleResolveReport(item.docId, next, item.nodeId);
+            await window.darjeelingFirebase.toggleResolveReport(item.docId, next);
             showToast(next ? 'Marked road clear.' : 'Reopened.');
           } catch (err) {
+            btn.disabled = false;
             handleAuthError(err);
           }
         } else {
@@ -563,6 +677,13 @@
           saveCache();
           renderAll();
         }
+      });
+    });
+
+    container.querySelectorAll('[data-update-node]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.getElementById('info-drawer')?.classList.remove('open');
+        openReportModal(btn.dataset.updateNode);
       });
     });
 
@@ -603,6 +724,7 @@
 
       rainRiskHigh = rain > 0.5 || (code >= 51 && code <= 99);
       fogRiskHigh = !rainRiskHigh && (hum >= 86 || code === 45 || code === 48);
+      weatherStatus = 'ok';
 
       if (kursRes && kursRes.ok) {
         const kd = await kursRes.json();
@@ -624,7 +746,18 @@
 
       window.darjeeling3D?.setFogVisible(fogRiskHigh || rainRiskHigh);
       renderAll();
-    } catch {}
+    } catch {
+      weatherStatus = 'unavailable';
+      const riskEl = document.getElementById('weather-risk');
+      if (riskEl) {
+        riskEl.textContent = 'Unavailable';
+        riskEl.className = 'weather-risk';
+      }
+      const wTemp = document.getElementById('welcome-weather-temp');
+      if (wTemp) wTemp.textContent = 'N/A';
+      const aTemp = document.getElementById('weather-temp');
+      if (aTemp) aTemp.textContent = 'N/A';
+    }
   }
 
   function enterApp() {
@@ -912,12 +1045,13 @@
 
     document.getElementById('report-form').addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (isSubmittingReport) return;
       const nodeId = document.getElementById('report-node').value;
       const status = document.querySelector('input[name="status"]:checked')?.value;
       const hazard = document.getElementById('report-hazard').value;
       const note = document.getElementById('report-note').value.trim();
       const node = nodes.find((n) => n.id === nodeId);
-      if (!node || !STATUS_META[status]) {
+      if (!node || !STATUS_META[status] || status === 'unknown') {
         showToast('Choose a junction and a road condition.');
         return;
       }
@@ -938,32 +1072,44 @@
         reportPayload.lng = capturedGPS.lng;
       }
 
-      if (window.darjeelingFirebase) {
-        try {
+      const submitBtn = document.getElementById('btn-submit-report');
+      isSubmittingReport = true;
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Publishing…';
+      }
+
+      try {
+        if (window.darjeelingFirebase) {
           await window.darjeelingFirebase.saveReportAndJunction(reportPayload, { ...node });
           document.getElementById('report-note').value = '';
           document.getElementById('report-modal').classList.remove('open');
           showToast(`Updated ${node.name} live.`);
           return;
-        } catch (err) {
-          handleAuthError(err);
-          return;
+        }
+
+        reports.unshift({
+          id: Date.now(),
+          ...reportPayload,
+          author: currentUser?.name?.split(' ')[0] || 'Contributor',
+          createdAt: Date.now(),
+          votes: 1,
+          resolved: false
+        });
+        saveCache();
+        document.getElementById('report-note').value = '';
+        document.getElementById('report-modal').classList.remove('open');
+        renderAll();
+        showToast(`Updated ${node.name}.`);
+      } catch (err) {
+        handleAuthError(err);
+      } finally {
+        isSubmittingReport = false;
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Publish Live Update';
         }
       }
-
-      reports.unshift({
-        id: Date.now(),
-        ...reportPayload,
-        author: currentUser?.name || 'Contributor',
-        createdAt: Date.now(),
-        votes: 1,
-        resolved: false
-      });
-      saveCache();
-      document.getElementById('report-note').value = '';
-      document.getElementById('report-modal').classList.remove('open');
-      renderAll();
-      showToast(`Updated ${node.name}.`);
     });
 
     document.getElementById('btn-auth').addEventListener('click', async () => {
@@ -982,7 +1128,8 @@
       try {
         const u = await window.darjeelingFirebase.signInWithGoogle();
         document.getElementById('auth-modal').classList.remove('open');
-        showToast(`Signed in as ${u.displayName || u.email}`);
+        const firstName = (u.displayName || '').trim().split(/\s+/)[0] || 'Contributor';
+        showToast(`Signed in as ${firstName}`);
       } catch (err) {
         handleAuthError(err);
       }
@@ -1031,6 +1178,7 @@
 
     document.getElementById('trip-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (isSubmittingTrip) return;
       const fromNode = nodes.find((n) => n.id === document.getElementById('trip-from').value);
       const toNode = nodes.find((n) => n.id === document.getElementById('trip-to').value);
       if (!fromNode || !toNode || fromNode.id === toNode.id) {
@@ -1065,28 +1213,40 @@
         note
       };
 
-      if (window.darjeelingFirebase) {
-        try {
+      const submitBtn = document.getElementById('btn-submit-trip');
+      isSubmittingTrip = true;
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Sharing…';
+      }
+
+      try {
+        if (window.darjeelingFirebase) {
           await window.darjeelingFirebase.saveTripLog(payload);
           document.getElementById('trip-modal')?.classList.remove('open');
           showToast('Travel route shared (auto-deletes in 5 days).');
           return;
-        } catch (err) {
-          handleAuthError(err);
-          return;
+        }
+
+        trips.unshift({
+          id: Date.now(),
+          ...payload,
+          authorName: currentUser?.name?.split(' ')[0] || 'Traveler',
+          createdAt: Date.now()
+        });
+        saveCache();
+        document.getElementById('trip-modal')?.classList.remove('open');
+        renderAll();
+        showToast('Travel route logged (auto-deletes in 5 days).');
+      } catch (err) {
+        handleAuthError(err);
+      } finally {
+        isSubmittingTrip = false;
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Share Travel Route';
         }
       }
-
-      trips.unshift({
-        id: Date.now(),
-        ...payload,
-        authorName: currentUser?.name || 'Traveler',
-        createdAt: Date.now()
-      });
-      saveCache();
-      document.getElementById('trip-modal')?.classList.remove('open');
-      renderAll();
-      showToast('Travel route logged (auto-deletes in 5 days).');
     });
 
     document.addEventListener('keydown', (e) => {
@@ -1103,9 +1263,10 @@
     if (!window.darjeelingFirebase) return;
     window.darjeelingFirebase.initFirebase({
       onAuthChange: (user) => {
-        currentUser = user ? { uid: user.uid, name: user.displayName || 'Contributor', email: user.email || '' } : null;
+        currentUser = user ? { uid: user.uid, name: (user.displayName || '').trim().split(/\s+/)[0] || 'Contributor' } : null;
         updateAuthUI();
         renderTrips();
+        renderFeed();
       },
       onJunctions: (cloudNodes) => {
         if (!Array.isArray(cloudNodes)) return;
@@ -1115,6 +1276,7 @@
             existing.status = cn.status;
           }
         });
+        lastDataUpdatedAt = Date.now();
         renderAll();
       },
       onReports: (cloudReports) => {
@@ -1128,12 +1290,14 @@
           hazard: r.hazard || '',
           note: r.note || '',
           author: r.authorName || 'Contributor',
+          authorUid: r.authorUid || null,
           createdAt: r.createdAt || Date.now(),
           votes: Number(r.votes) || 0,
           resolved: Boolean(r.resolved),
           lat: r.lat,
           lng: r.lng
         }));
+        lastDataUpdatedAt = Date.now();
         saveCache();
         renderAll();
       },
@@ -1143,6 +1307,7 @@
           ...t,
           createdAt: t.createdAt || Date.now()
         }));
+        lastDataUpdatedAt = Date.now();
         saveCache();
         renderAll();
       }
@@ -1162,7 +1327,7 @@
 
   function initPWAInstall() {
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=16').catch(() => {});
+      navigator.serviceWorker.register('./sw.js?v=17').catch(() => {});
     }
 
     const banner = document.getElementById('install-banner');
