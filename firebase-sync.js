@@ -18,6 +18,7 @@ import {
   onSnapshot,
   query,
   orderBy,
+  where,
   limit,
   Timestamp
 } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
@@ -36,6 +37,7 @@ let auth = null;
 let db = null;
 let unsubJunctions = null;
 let unsubReports = null;
+let unsubBlocked = null;
 
 function handleFirestoreError(error, operationType, path) {
   const u = auth?.currentUser;
@@ -99,6 +101,7 @@ function subscribePublicData(callbacks) {
 
   unsubJunctions?.();
   unsubReports?.();
+  unsubBlocked?.();
   unsubTrips?.();
 
   unsubJunctions = onSnapshot(
@@ -113,6 +116,16 @@ function subscribePublicData(callbacks) {
       try { handleFirestoreError(err, 'list', 'junctions'); } catch {}
     }
   );
+
+  let recentReports = null;
+  let openBlocks = [];
+  const emitReports = () => {
+    if (!recentReports) return;
+    const seen = new Set(recentReports.map((r) => r.docId));
+    const items = [...recentReports, ...openBlocks.filter((r) => !seen.has(r.docId))];
+    items.sort((a, b) => b.createdAt - a.createdAt);
+    callbacks.onReports?.(items);
+  };
 
   const reportsQuery = query(
     collection(db, 'reports'),
@@ -129,10 +142,36 @@ function subscribePublicData(callbacks) {
         const data = { docId: d.id, ...d.data() };
         if (isNotExpired(data)) items.push(data);
       });
-      callbacks.onReports?.(items);
+      recentReports = items;
+      emitReports();
     },
     (err) => {
       console.warn('Reports listener error:', err.message);
+      try { handleFirestoreError(err, 'list', 'reports'); } catch {}
+    }
+  );
+
+  // Roads still blocked must stay visible even after 50 newer reports push them off the list above
+  const blockedQuery = query(
+    collection(db, 'reports'),
+    where('status', '==', 'blocked'),
+    where('resolved', '==', false),
+    limit(50)
+  );
+  unsubBlocked = onSnapshot(
+    blockedQuery,
+    (snap) => {
+      if (snap.empty && snap.metadata.fromCache) return;
+      const items = [];
+      snap.forEach((d) => {
+        const data = { docId: d.id, ...d.data() };
+        if (isNotExpired(data)) items.push(data);
+      });
+      openBlocks = items;
+      emitReports();
+    },
+    (err) => {
+      console.warn('Blocked roads listener error:', err.message);
       try { handleFirestoreError(err, 'list', 'reports'); } catch {}
     }
   );

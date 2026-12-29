@@ -139,11 +139,14 @@
     const freshCutoff = Date.now() - 90 * 60 * 1000;
 
     nodes.forEach((node) => {
-      // The newest open report decides the status, whatever order cloud snapshots arrive in
+      // The newest report decides the status, whatever order cloud snapshots arrive in.
+      // "Blocked" holds until cleared; other statuses fade after 90 minutes. A cleared block
+      // still counts here so that it also retires older duplicate reports of the same block.
       const latestReport = reports
-        .filter((r) => !r.resolved && r.nodeId === node.id && STATUS_META[r.status] && (r.createdAt || 0) >= freshCutoff)
+        .filter((r) => r.nodeId === node.id && STATUS_META[r.status] && (!r.resolved || r.status === 'blocked'))
         .reduce((best, r) => (!best || r.createdAt > best.createdAt ? r : best), null);
-      if (latestReport) {
+      if (latestReport && !latestReport.resolved &&
+          (latestReport.status === 'blocked' || latestReport.createdAt >= freshCutoff)) {
         node.status = latestReport.status;
         node.source = 'Live report';
         return;
@@ -194,7 +197,7 @@
       reports = reports.filter(isFreshWithin5Days);
       trips = trips.filter(isFreshWithin5Days);
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        reports: reports.slice(0, 40),
+        reports: reports.filter((r, i) => i < 40 || (r.status === 'blocked' && !r.resolved)),
         trips: trips.slice(0, 30)
       }));
     } catch {}
