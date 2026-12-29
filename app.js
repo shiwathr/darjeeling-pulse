@@ -213,12 +213,15 @@
     }
   }
 
+  let bundledRouteFeatures = [];
+
   async function loadBundledRoadGeometries() {
     try {
       const res = await fetch('./data/routes.geojson');
       if (!res.ok) return;
       const fc = await res.json();
       if (!Array.isArray(fc?.features)) return;
+      bundledRouteFeatures = fc.features;
       let loaded = 0;
       fc.features.forEach((ft) => {
         const key = ft?.properties?.key;
@@ -231,6 +234,7 @@
       if (loaded > 0) {
         saveRoadGeomCache();
         if (showRoutes) renderMapOverlays();
+        window.darjeeling3D?.update3D(nodes, bundledRouteFeatures);
       }
     } catch (err) {
       console.warn('Could not load bundled road geometries:', err?.message || err);
@@ -1002,6 +1006,7 @@
     renderCorridors();
     renderFeed();
     renderLeaderboard();
+    window.darjeeling3D?.update3D(nodes, bundledRouteFeatures);
   }
 
   function bindEvents() {
@@ -1013,6 +1018,14 @@
         document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === `tab-${target}`));
         if (target === 'map') {
           setTimeout(() => map?.invalidateSize({ animate: false }), 120);
+        } else if (target === 'terrain3d') {
+          setTimeout(() => {
+            window.darjeeling3D?.init3D({
+              nodes,
+              routes: bundledRouteFeatures,
+              onSelectNode: (nodeId) => openReportModal(nodeId)
+            });
+          }, 80);
         }
       });
     });

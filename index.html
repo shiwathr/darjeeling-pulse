@@ -11,7 +11,7 @@
   <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700&display=swap" rel="stylesheet" />
 
   <!-- Map Engine -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
@@ -42,6 +42,7 @@
     <nav class="nav-tabs" aria-label="Primary sections">
       <div class="container" style="display:flex;gap:4px;">
         <button class="nav-tab active" data-tab="map" type="button">Live Map &amp; Feed</button>
+        <button class="nav-tab" data-tab="terrain3d" type="button">3D Relief</button>
         <button class="nav-tab" data-tab="contribute" type="button">Contribute &amp; Leaderboard</button>
         <button class="nav-tab" data-tab="opensource" type="button">Data &amp; Export</button>
       </div>
@@ -135,6 +136,43 @@
           </div>
         </div>
         <div id="feed-list" class="feed-list"></div>
+      </div>
+    </section>
+
+    <!-- TAB 1B: 3D TERRAIN RELIEF -->
+    <section id="tab-terrain3d" class="tab-panel stack-md" aria-label="3D Himalayan terrain and live traffic relief">
+      <div class="card">
+        <div class="map-toolbar">
+          <div>
+            <h2 class="card-title" style="font-size:17px;">Darjeeling Hills 3D Relief</h2>
+            <p style="margin:2px 0 0;font-size:11.5px;color:var(--text-faint);">Drag to orbit · Scroll to zoom · Click any pin to update traffic</p>
+          </div>
+          <div class="toolbar-controls">
+            <button id="btn-3d-rotate" class="btn btn-soft btn-sm" type="button">Orbit: ON</button>
+            <button id="btn-3d-fog" class="btn btn-soft btn-sm" type="button">Fog: ON</button>
+            <button id="btn-3d-reset" class="btn btn-ghost btn-sm" type="button">Reset View</button>
+          </div>
+        </div>
+
+        <div class="terrain-wrapper">
+          <div id="terrain-canvas-host" role="img" aria-label="Interactive 3D topographic relief map of Darjeeling traffic corridors"></div>
+
+          <div class="terrain-hud">
+            <h3 class="terrain-hud-title">Live Mountain Corridors</h3>
+            <p class="terrain-hud-sub">Road tubes follow real elevation from Siliguri (122 m) up to Ghoom (2,258 m). Color shows current jam status.</p>
+          </div>
+
+          <div id="terrain-tooltip" class="terrain-tooltip" aria-live="polite"></div>
+
+          <div class="map-legend" aria-hidden="true">
+            <span class="legend-dot dot-smooth">Smooth</span>
+            <span class="legend-dot dot-slow">Slow</span>
+            <span class="legend-dot dot-jam">Jam</span>
+            <span class="legend-dot dot-blocked">Blocked</span>
+          </div>
+        </div>
+
+        <div id="elevation-profile" class="elevation-strip"></div>
       </div>
     </section>
 
@@ -332,7 +370,16 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
   <script type="module" src="./firebase-sync.js"></script>
+  <script type="module" src="./terrain-3d.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>
