@@ -828,6 +828,28 @@
     document.getElementById('btn-welcome-gps').addEventListener('click', reportAtGPS);
     document.getElementById('btn-back-welcome').addEventListener('click', backToWelcome);
 
+    document.getElementById('btn-share-app')?.addEventListener('click', async () => {
+      const shareData = {
+        title: 'Darjeeling Pulse',
+        text: 'Live traffic, jam avoidance & GPS reporting for the Darjeeling hills.',
+        url: 'https://djpulse.cloud.run'
+      };
+      if (navigator.share) {
+        try {
+          await navigator.share(shareData);
+          return;
+        } catch (err) {
+          if (err?.name === 'AbortError') return;
+        }
+      }
+      try {
+        await navigator.clipboard.writeText(shareData.url);
+        showToast('App link copied: djpulse.cloud.run');
+      } catch {
+        showToast(shareData.url);
+      }
+    });
+
     document.getElementById('btn-view-town').addEventListener('click', () => switchMapView('town'));
     document.getElementById('btn-view-district').addEventListener('click', () => switchMapView('district'));
     document.getElementById('btn-view-all').addEventListener('click', () => switchMapView('all'));
@@ -1096,7 +1118,7 @@
 
   function initPWAInstall() {
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=12').catch(() => {});
+      navigator.serviceWorker.register('./sw.js?v=14').catch(() => {});
     }
 
     const banner = document.getElementById('install-banner');
