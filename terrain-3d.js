@@ -143,16 +143,18 @@ function buildTerrainMesh(nodes) {
 }
 
 function buildRadarMarker(nodes) {
-  const focus = nodes.find((n) => n.id === 'ghoom') || nodes.find((n) => n.id === 'hill-cart-darj') || { lat: 27.0185, lng: 88.2484, elevation: 2190 };
-  const p = geoToWorld(focus.lat, focus.lng);
-  const y = elevToY(Number(focus.elevation) || 2190) + 1.05;
+  const rx = 2.2;
+  const rz = -2.0;
+  const lng = BOUNDS.minLng + (rx / WORLD_W + 0.5) * (BOUNDS.maxLng - BOUNDS.minLng);
+  const lat = BOUNDS.minLat + (0.5 - rz / WORLD_D) * (BOUNDS.maxLat - BOUNDS.minLat);
+  const y = elevToY(sampleElevationMeters(lat, lng, nodes)) + 1.1;
 
   const group = new THREE.Group();
-  group.position.set(p.x, y, p.z);
+  group.position.set(rx, y, rz);
 
   // Dashed concentric radar ring matching reference
   const ringPts = [];
-  const R = 3.2;
+  const R = 2.5;
   const segs = 72;
   for (let i = 0; i <= segs; i++) {
     const a = (i / segs) * Math.PI * 2;
@@ -297,13 +299,15 @@ function createClockFaceTexture() {
 }
 
 function buildCapitalClockTower(nodes) {
-  const anchor = nodes.find((n) => n.id === 'chowk-bazaar') || { lat: 27.0439, lng: 88.2660, elevation: 2042 };
-  const p = geoToWorld(anchor.lat, anchor.lng);
-  const groundY = elevToY(sampleElevationMeters(anchor.lat, anchor.lng, nodes));
+  const tx = 7.4;
+  const tz = -13.0;
+  const lng = BOUNDS.minLng + (tx / WORLD_W + 0.5) * (BOUNDS.maxLng - BOUNDS.minLng);
+  const lat = BOUNDS.minLat + (0.5 - tz / WORLD_D) * (BOUNDS.maxLat - BOUNDS.minLat);
+  const groundY = elevToY(sampleElevationMeters(lat, lng, nodes));
 
   const tower = new THREE.Group();
-  tower.position.set(p.x, groundY - 0.15, p.z);
-  tower.scale.setScalar(0.85);
+  tower.position.set(tx, groundY - 0.15, tz);
+  tower.scale.setScalar(0.78);
   tower.rotation.y = Math.PI * 0.18;
 
   const stoneTex = createStoneTexture();
@@ -492,15 +496,16 @@ function buildCapitalClockTower(nodes) {
 }
 
 function buildPeacePagoda(nodes) {
-  // Real coordinates of Darjeeling Japanese Peace Pagoda (Jalapahar ridge)
-  const lat = 27.0281;
-  const lng = 88.2584;
-  const p = geoToWorld(lat, lng);
+  // Positioned cleanly on the west Jalapahar ridge so it never overlaps the Clock Tower
+  const px = -6.2;
+  const pz = -9.5;
+  const lng = BOUNDS.minLng + (px / WORLD_W + 0.5) * (BOUNDS.maxLng - BOUNDS.minLng);
+  const lat = BOUNDS.minLat + (0.5 - pz / WORLD_D) * (BOUNDS.maxLat - BOUNDS.minLat);
   const groundY = elevToY(sampleElevationMeters(lat, lng, nodes));
 
   const pagoda = new THREE.Group();
-  pagoda.position.set(p.x, groundY - 0.1, p.z);
-  pagoda.scale.setScalar(0.72);
+  pagoda.position.set(px, groundY - 0.1, pz);
+  pagoda.scale.setScalar(0.62);
   pagoda.rotation.y = Math.PI * 0.1;
 
   const whiteMat = new THREE.MeshStandardMaterial({
@@ -823,7 +828,7 @@ function init3D({ nodes, routes }) {
   const w = host.clientWidth || window.innerWidth;
   const h = host.clientHeight || window.innerHeight;
   camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 180);
-  camera.position.set(17, 13.5, 22);
+  camera.position.set(16, 15, 25);
 
   renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -839,8 +844,8 @@ function init3D({ nodes, routes }) {
   controls.enablePan = false;
   controls.maxPolarAngle = Math.PI / 2.25;
   controls.minDistance = 12;
-  controls.maxDistance = 44;
-  controls.target.set(0, 1.4, -1.2);
+  controls.maxDistance = 48;
+  controls.target.set(0.5, 2.0, -7.8);
   controls.autoRotate = true;
   controls.autoRotateSpeed = 0.35;
 
