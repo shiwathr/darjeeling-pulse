@@ -6,6 +6,8 @@
   <title>Darjeeling Pulse — Live Traffic &amp; Jam Avoidance</title>
   <meta name="description" content="Real-time road traffic, jam avoidance, and live GPS reporting for Darjeeling, Ghoom, Kurseong, Mirik, and Siliguri." />
   <meta name="theme-color" content="#174a2c" />
+  <link rel="icon" type="image/png" href="./assets/pulse-logo-192.png" />
+  <link rel="apple-touch-icon" href="./assets/pulse-logo.png" />
   <link rel="manifest" href="./manifest.json" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -15,7 +17,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 
-  <link rel="stylesheet" href="./styles.css?v=5" />
+  <link rel="stylesheet" href="./styles.css?v=6" />
 </head>
 <body class="state-welcome">
 
@@ -27,7 +29,7 @@
     <!-- Subtle Top Bar on Welcome -->
     <header class="welcome-topbar">
       <div class="brand">
-        <span class="brand-mark" aria-hidden="true">D</span>
+        <img class="brand-logo" src="./assets/pulse-logo-192.png" alt="PULSE logo" />
         <span class="brand-wordmark">Darjeeling Pulse</span>
       </div>
       <div class="welcome-weather" id="welcome-weather">
@@ -78,7 +80,7 @@
           ←
         </button>
         <div class="brand compact">
-          <span class="brand-mark sm" aria-hidden="true">D</span>
+          <img class="brand-logo sm" src="./assets/pulse-logo-192.png" alt="PULSE logo" />
           <span class="brand-wordmark sm">Darjeeling Pulse</span>
         </div>
       </div>
