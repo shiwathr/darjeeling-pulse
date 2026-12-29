@@ -197,26 +197,138 @@
     return worst;
   }
 
+  const ROAD_GEOM_CACHE_KEY = 'darjeeling_pulse_osrm_geom_v1';
+  let roadGeomCache = {};
+  const roadGeomInFlight = new Set();
+
+  function loadRoadGeomCache() {
+    try {
+      const raw = localStorage.getItem(ROAD_GEOM_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') roadGeomCache = parsed;
+      }
+    } catch {
+      roadGeomCache = {};
+    }
+  }
+
+  function saveRoadGeomCache() {
+    try {
+      localStorage.setItem(ROAD_GEOM_CACHE_KEY, JSON.stringify(roadGeomCache));
+    } catch {
+      // Ignore quota errors
+    }
+  }
+
+  function getSegmentKey(idA, idB) {
+    return `${idA}__${idB}`;
+  }
+
+  async function fetchRoadSegmentGeometry(nodeA, nodeB) {
+    const key = getSegmentKey(nodeA.id, nodeB.id);
+    if (roadGeomCache[key] || roadGeomInFlight.has(key)) return;
+    roadGeomInFlight.add(key);
+
+    try {
+      const url = `https://router.project-osrm.org/route/v1/driving/${nodeA.lng},${nodeA.lat};${nodeB.lng},${nodeB.lat}?overview=full&geometries=geojson`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`OSRM ${res.status}`);
+      const data = await res.json();
+      const coords = data?.routes?.[0]?.geometry?.coordinates;
+      if (Array.isArray(coords) && coords.length >= 2) {
+        // Convert GeoJSON [lng, lat] to Leaflet [lat, lng]
+        roadGeomCache[key] = coords.map(([lng, lat]) => [lat, lng]);
+        saveRoadGeomCache();
+        if (showRoutes) renderMapOverlays();
+      }
+    } catch (err) {
+      console.warn(`OSRM route unavailable for ${key}:`, err?.message || err);
+    } finally {
+      roadGeomInFlight.delete(key);
+    }
+  }
+
+  function getUniqueCorridorSegments() {
+    const seen = new Set();
+    const segments = [];
+    CORRIDORS.forEach((c) => {
+      for (let i = 0; i < c.nodeIds.length - 1; i++) {
+        const a = nodes.find((n) => n.id === c.nodeIds[i]);
+        const b = nodes.find((n) => n.id === c.nodeIds[i + 1]);
+        if (!a || !b) continue;
+        const key = getSegmentKey(a.id, b.id);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        segments.push({ a, b, key, corridorName: c.name });
+      }
+    });
+    return segments;
+  }
+
+  function ensureRoadGeometriesLoaded() {
+    const missing = getUniqueCorridorSegments().filter((s) => !roadGeomCache[s.key] && !roadGeomInFlight.has(s.key));
+    if (missing.length === 0) return;
+
+    // Polite concurrency of 3 so OSRM public server responds quickly without throttling
+    const queue = [...missing];
+    const workerCount = Math.min(3, queue.length);
+    for (let i = 0; i < workerCount; i++) {
+      (async () => {
+        while (queue.length > 0) {
+          const seg = queue.shift();
+          await fetchRoadSegmentGeometry(seg.a, seg.b);
+        }
+      })();
+    }
+  }
+
   function renderMapOverlays() {
     if (!map || !markersLayer || !routesLayer) return;
     markersLayer.clearLayers();
     routesLayer.clearLayers();
 
     if (showRoutes) {
-      CORRIDORS.forEach((c) => {
-        const coords = c.nodeIds
-          .map((id) => nodes.find((n) => n.id === id))
-          .filter(Boolean)
-          .map((n) => [n.lat, n.lng]);
-        if (coords.length < 2) return;
-        const worst = getWorstStatus(c.nodeIds);
-        const color = STATUS_META[worst]?.color || '#059669';
+      const segments = getUniqueCorridorSegments();
+      // Trigger lazy fetch of real curved road geometries if not cached yet
+      ensureRoadGeometriesLoaded();
+
+      // Render smooth segments underneath jammed/blocked segments so bottlenecks stay on top
+      segments.sort((x, y) => {
+        const rx = STATUS_META[getWorstStatus([x.a.id, x.b.id])]?.rank || 0;
+        const ry = STATUS_META[getWorstStatus([y.a.id, y.b.id])]?.rank || 0;
+        return rx - ry;
+      });
+
+      segments.forEach(({ a, b, key }) => {
+        const geom = roadGeomCache[key];
+        const isSnapped = Array.isArray(geom) && geom.length >= 2;
+        const coords = isSnapped ? geom : [[a.lat, a.lng], [b.lat, b.lng]];
+        const segStatus = getWorstStatus([a.id, b.id]);
+        const meta = STATUS_META[segStatus] || STATUS_META.smooth;
+
+        // Subtle white casing underneath snapped road lines for crisp contrast over map tiles
+        if (isSnapped) {
+          L.polyline(coords, {
+            color: '#ffffff',
+            weight: 8,
+            opacity: 0.85,
+            lineCap: 'round',
+            lineJoin: 'round',
+            interactive: false
+          }).addTo(routesLayer);
+        }
+
         L.polyline(coords, {
-          color,
-          weight: 4,
-          opacity: 0.65,
-          dashArray: worst === 'blocked' ? '6, 8' : null
-        }).bindTooltip(`${c.name} (${STATUS_META[worst].label})`).addTo(routesLayer);
+          color: meta.color,
+          weight: isSnapped ? 5 : 3,
+          opacity: isSnapped ? 0.92 : 0.45,
+          lineCap: 'round',
+          lineJoin: 'round',
+          dashArray: !isSnapped ? '4, 7' : (segStatus === 'blocked' ? '8, 7' : null)
+        })
+          .bindTooltip(`${a.name} ↔ ${b.name} · ${meta.label}${isSnapped ? '' : ' (loading road...)'}`, { sticky: true })
+          .addTo(routesLayer);
       });
     }
 
@@ -1029,6 +1141,7 @@
 
   function init() {
     loadState();
+    loadRoadGeomCache();
     updateAuthUI();
     initMap();
     renderOpenSourceResources();
