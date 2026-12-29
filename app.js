@@ -35,6 +35,8 @@
     { id: 'town', name: 'Town Core Loop', route: 'Lebong ↔ Chowk ↔ Ghoom', nodeIds: ['lebong', 'chowk-bazaar', 'clubside', 'hill-cart-darj', 'ghoom'], baseMin: 35, bypass: 'Use HD Lama Rd / Gandhi Rd to skip Chowk Bazaar.' }
   ];
 
+  // Beyond this distance a GPS fix is not on any road we track
+  const MAX_GPS_DISTANCE_KM = 15;
   const TTL_DAYS_MS = 5 * 24 * 60 * 60 * 1000;
 
   let nodes = structuredClone(DEFAULT_NODES);
@@ -137,8 +139,12 @@
     const freshCutoff = Date.now() - 90 * 60 * 1000;
 
     nodes.forEach((node) => {
-      const hasFreshReport = reports.some((r) => !r.resolved && r.nodeId === node.id && (r.createdAt || 0) >= freshCutoff);
-      if (hasFreshReport) {
+      // The newest open report decides the status, whatever order cloud snapshots arrive in
+      const latestReport = reports
+        .filter((r) => !r.resolved && r.nodeId === node.id && STATUS_META[r.status] && (r.createdAt || 0) >= freshCutoff)
+        .reduce((best, r) => (!best || r.createdAt > best.createdAt ? r : best), null);
+      if (latestReport) {
+        node.status = latestReport.status;
         node.source = 'Live report';
         return;
       }
@@ -207,8 +213,7 @@
         if (key && Array.isArray(coords) && coords.length >= 2) {
           roadGeomCache[key] = coords.map(([lng, lat]) => [lat, lng]);
           segmentStats[key] = {
-            distanceKm: Number(ft.properties.distance_km) || 0,
-            durationMin: Number(ft.properties.duration_min) || 0
+            distanceKm: Number(ft.properties.distance_km) || 0
           };
         }
       });
@@ -375,19 +380,14 @@
 
   function getCorridorMetrics(corridor) {
     let distKm = 0;
-    let durMin = 0;
-    let hasStats = false;
     for (let i = 0; i < corridor.nodeIds.length - 1; i++) {
       const st = segmentStats[`${corridor.nodeIds[i]}__${corridor.nodeIds[i + 1]}`];
-      if (st && st.durationMin > 0) {
-        distKm += st.distanceKm;
-        durMin += st.durationMin;
-        hasStats = true;
-      }
+      if (st) distKm += st.distanceKm;
     }
     return {
-      distanceKm: hasStats ? Math.round(distKm * 10) / 10 : null,
-      baseMin: hasStats ? Math.round(durMin) : corridor.baseMin
+      distanceKm: distKm > 0 ? Math.round(distKm * 10) / 10 : null,
+      // Routing-engine durations assume free-flow speeds far too fast for hill roads
+      baseMin: corridor.baseMin
     };
   }
 
@@ -670,7 +670,8 @@
 
   function openReportModal(selectedId, presetGPS = null) {
     const select = document.getElementById('report-node');
-    select.innerHTML = nodes.map((n) =>
+    const placeholder = `<option value="" disabled ${selectedId ? '' : 'selected'}>Choose a junction…</option>`;
+    select.innerHTML = placeholder + nodes.map((n) =>
       `<option value="${esc(n.id)}" ${n.id === selectedId ? 'selected' : ''}>${esc(n.name)}</option>`
     ).join('');
     capturedGPS = presetGPS;
@@ -683,6 +684,8 @@
       statusEl.textContent = 'Optional — pin the exact spot of the jam';
       btn.textContent = 'Use GPS';
     }
+    // Condition must be an explicit choice, never a leftover or default "Clear"
+    document.querySelectorAll('input[name="status"]').forEach((i) => { i.checked = false; });
     document.getElementById('report-hazard').value = '';
     document.querySelectorAll('.hchip').forEach((c) => c.classList.remove('active'));
     document.getElementById('report-modal').classList.add('open');
@@ -712,8 +715,16 @@
     btn.disabled = true;
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        capturedGPS = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        const nearest = findNearestNode(capturedGPS.lat, capturedGPS.lng);
+        const gps = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        const nearest = findNearestNode(gps.lat, gps.lng);
+        if (nearest.distanceKm > MAX_GPS_DISTANCE_KM) {
+          capturedGPS = null;
+          btn.disabled = false;
+          btn.textContent = 'Retry';
+          statusEl.textContent = `You are ${Math.round(nearest.distanceKm)} km from the nearest tracked road — pick a junction.`;
+          return;
+        }
+        capturedGPS = gps;
         if (nearest.node) document.getElementById('report-node').value = nearest.node.id;
         statusEl.textContent = `Pinned near ${nearest.node?.name || 'your spot'}`;
         btn.disabled = false;
@@ -740,6 +751,11 @@
       (pos) => {
         const gps = { lat: pos.coords.latitude, lng: pos.coords.longitude };
         const nearest = findNearestNode(gps.lat, gps.lng);
+        if (nearest.distanceKm > MAX_GPS_DISTANCE_KM) {
+          showToast('You are outside the tracked area — pick a junction.');
+          openReportModal();
+          return;
+        }
         pinUserLocation(gps.lat, gps.lng);
         openReportModal(nearest.node?.id, gps);
       },
@@ -894,11 +910,18 @@
     document.getElementById('report-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const nodeId = document.getElementById('report-node').value;
-      const status = document.querySelector('input[name="status"]:checked')?.value || 'smooth';
+      const status = document.querySelector('input[name="status"]:checked')?.value;
       const hazard = document.getElementById('report-hazard').value;
       const note = document.getElementById('report-note').value.trim();
       const node = nodes.find((n) => n.id === nodeId);
-      if (!node) return;
+      if (!node || !STATUS_META[status]) {
+        showToast('Choose a junction and a road condition.');
+        return;
+      }
+      if (!navigator.onLine) {
+        showToast('You are offline — reconnect to publish.');
+        return;
+      }
 
       const reportPayload = {
         nodeId: node.id,
@@ -1021,6 +1044,10 @@
         showToast('Trip duration must be 24 hours or less.');
         return;
       }
+      if (!navigator.onLine) {
+        showToast('You are offline — reconnect to share your trip.');
+        return;
+      }
       const status = document.querySelector('input[name="trip-status"]:checked')?.value || 'smooth';
       const note = document.getElementById('trip-note').value.trim();
 
@@ -1104,6 +1131,7 @@
           lat: r.lat,
           lng: r.lng
         }));
+        saveCache();
         renderAll();
       },
       onTrips: (cloudTrips) => {
@@ -1112,18 +1140,26 @@
           ...t,
           createdAt: t.createdAt || Date.now()
         }));
+        saveCache();
         renderAll();
       }
     });
   }
 
   function initWelcome3D() {
-    window.darjeeling3D?.init3D({ nodes, routes: bundledRouteFeatures });
+    try {
+      window.darjeeling3D?.init3D({ nodes, routes: bundledRouteFeatures });
+    } catch (err) {
+      // No WebGL: the 3D backdrop is decorative, so live traffic must carry on without it
+      console.warn('3D welcome scene unavailable:', err?.message || err);
+      const hint = document.querySelector('.welcome-hint');
+      if (hint) hint.style.display = 'none';
+    }
   }
 
   function initPWAInstall() {
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=15').catch(() => {});
+      navigator.serviceWorker.register('./sw.js?v=16').catch(() => {});
     }
 
     const banner = document.getElementById('install-banner');

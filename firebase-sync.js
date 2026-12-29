@@ -122,6 +122,8 @@ function subscribePublicData(callbacks) {
   unsubReports = onSnapshot(
     reportsQuery,
     (snap) => {
+      // Offline start: keep the locally saved list instead of blanking it
+      if (snap.empty && snap.metadata.fromCache) return;
       const items = [];
       snap.forEach((d) => {
         const data = { docId: d.id, ...d.data() };
@@ -143,6 +145,8 @@ function subscribePublicData(callbacks) {
   unsubTrips = onSnapshot(
     tripsQuery,
     (snap) => {
+      // Offline start: keep the locally saved list instead of blanking it
+      if (snap.empty && snap.metadata.fromCache) return;
       const items = [];
       snap.forEach((d) => {
         const data = { docId: d.id, ...d.data() };
