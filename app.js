@@ -4,10 +4,10 @@
   const STORAGE_KEY = 'darjeeling_pulse_focused_v3';
 
   const STATUS_META = {
-    smooth: { label: 'Clear', color: '#0f7652', badgeClass: 'badge-smooth', alert: false, delayMin: 0, rank: 1 },
-    slow: { label: 'Slow', color: '#b4690e', badgeClass: 'badge-slow', alert: false, delayMin: 8, rank: 2 },
-    jam: { label: 'Heavy Jam', color: '#c94e16', badgeClass: 'badge-jam', alert: true, delayMin: 18, rank: 3 },
-    blocked: { label: 'Blocked', color: '#be2626', badgeClass: 'badge-blocked', alert: true, delayMin: 35, rank: 4 }
+    smooth: { label: 'Clear', color: '#34d399', badgeClass: 'badge-smooth', alert: false, delayMin: 0, rank: 1 },
+    slow: { label: 'Slow', color: '#f59e0b', badgeClass: 'badge-slow', alert: false, delayMin: 8, rank: 2 },
+    jam: { label: 'Heavy Jam', color: '#f97316', badgeClass: 'badge-jam', alert: true, delayMin: 18, rank: 3 },
+    blocked: { label: 'Blocked', color: '#ef4444', badgeClass: 'badge-blocked', alert: true, delayMin: 35, rank: 4 }
   };
 
   const DEFAULT_NODES = [
@@ -336,20 +336,33 @@
     document.getElementById('w-slow').textContent = slow;
     document.getElementById('w-blocked').textContent = blocked;
 
+    // Live Traffic Load % weighted by junction severity across the hill network
+    const weightMap = { smooth: 12, slow: 52, jam: 82, blocked: 100 };
+    const totalW = nodes.reduce((acc, n) => acc + (weightMap[n.status] ?? 15), 0);
+    const loadPct = nodes.length ? Math.round(totalW / nodes.length) : 0;
+    const loadEl = document.getElementById('w-load');
+    if (loadEl) loadEl.textContent = `${loadPct}%`;
+
+    const hotspot = [...nodes].sort((a, b) => (STATUS_META[b.status]?.rank || 0) - (STATUS_META[a.status]?.rank || 0))[0];
+    const nextEl = document.getElementById('welcome-next');
+    if (nextEl && hotspot) {
+      nextEl.textContent = `NH-110 Hills · Watch: ${hotspot.name}`;
+    }
+
     const sumEl = document.getElementById('welcome-summary');
     const liveRow = sumEl?.closest('.welcome-live-row');
     const liveDot = liveRow?.querySelector('.live-dot');
     if (sumEl) {
       if (blocked > 0) {
-        sumEl.textContent = `${blocked} blocked spot${blocked === 1 ? '' : 's'} reported in the hills`;
+        sumEl.textContent = `${blocked} blocked`;
         if (liveRow) liveRow.className = 'welcome-live-row is-blocked';
         if (liveDot) liveDot.className = 'live-dot blocked';
       } else if (slow > 0) {
-        sumEl.textContent = `${slow} slow/jam stretch${slow === 1 ? '' : 'es'} right now`;
+        sumEl.textContent = `${slow} slow / jam`;
         if (liveRow) liveRow.className = 'welcome-live-row is-slow';
         if (liveDot) liveDot.className = 'live-dot slow';
       } else {
-        sumEl.textContent = 'All Darjeeling corridors moving smoothly';
+        sumEl.textContent = 'Smooth flow';
         if (liveRow) liveRow.className = 'welcome-live-row';
         if (liveDot) liveDot.className = 'live-dot';
       }
@@ -811,6 +824,7 @@
 
   function bindEvents() {
     document.getElementById('btn-enter-app').addEventListener('click', enterApp);
+    document.getElementById('btn-card-arrow')?.addEventListener('click', enterApp);
     document.getElementById('btn-welcome-gps').addEventListener('click', reportAtGPS);
     document.getElementById('btn-back-welcome').addEventListener('click', backToWelcome);
 

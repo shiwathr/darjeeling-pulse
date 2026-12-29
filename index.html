@@ -5,19 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Darjeeling Pulse — Live Traffic &amp; Jam Avoidance</title>
   <meta name="description" content="Real-time road traffic, jam avoidance, and live GPS reporting for Darjeeling, Ghoom, Kurseong, Mirik, and Siliguri." />
-  <meta name="theme-color" content="#174a2c" />
+  <meta name="theme-color" content="#0d171b" />
   <link rel="icon" type="image/png" href="./assets/pulse-logo-192.png" />
   <link rel="apple-touch-icon" href="./assets/pulse-logo.png" />
   <link rel="manifest" href="./manifest.json" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
 
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 
-  <link rel="stylesheet" href="./styles.css?v=6" />
+  <link rel="stylesheet" href="./styles.css?v=7" />
 </head>
 <body class="state-welcome">
 
@@ -38,25 +38,27 @@
       </div>
     </header>
 
-    <!-- Floating Editorial Glass Welcome Card -->
+    <!-- Floating Smoked-Glass Welcome Card (Reference-inspired) -->
     <div class="welcome-content">
       <div class="welcome-card">
-        <div class="welcome-live-row" aria-live="polite">
-          <span class="live-dot" aria-hidden="true"></span>
-          <span id="welcome-summary">Checking Darjeeling roads…</span>
-        </div>
+        <button id="btn-card-arrow" class="card-arrow" type="button" aria-label="Open Live Traffic">↗</button>
+        <h1 class="welcome-title">Traffic Load</h1>
+        <p class="welcome-desc" id="welcome-next">Corridor: Siliguri → Darjeeling · Next: Ghoom</p>
 
-        <h1 class="welcome-title">Know the jam before the climb.</h1>
-        <p class="welcome-desc">
-          Live road conditions, bypass suggestions, and one-tap GPS jam reporting across Darjeeling, Ghoom, Kurseong, Mirik &amp; Siliguri.
-        </p>
+        <div class="welcome-metric-row">
+          <div class="welcome-metric" id="w-load">0%</div>
+          <div class="welcome-live-row" aria-live="polite">
+            <span class="live-dot" aria-hidden="true"></span>
+            <span id="welcome-summary">Checking roads…</span>
+          </div>
+        </div>
 
         <div class="welcome-actions">
           <button id="btn-enter-app" class="btn btn-primary btn-lg" type="button">
-            Open Live Traffic
+            Open Live Map
           </button>
           <button id="btn-welcome-gps" class="btn btn-glass btn-lg" type="button">
-            📍 Report Jam (GPS)
+            📍 Report Jam
           </button>
         </div>
 
@@ -369,8 +371,8 @@
       }
     }
   </script>
-  <script type="module" src="./firebase-sync.js?v=5"></script>
-  <script type="module" src="./terrain-3d.js?v=5"></script>
-  <script src="./app.js?v=5"></script>
+  <script type="module" src="./firebase-sync.js?v=7"></script>
+  <script type="module" src="./terrain-3d.js?v=7"></script>
+  <script src="./app.js?v=7"></script>
 </body>
 </html>
