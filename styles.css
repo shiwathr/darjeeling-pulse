@@ -1275,3 +1275,133 @@ body.state-app .tracker-screen {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
 }
+
+/* ===========================
+   SMART INSTALL BANNER (PWA)
+   =========================== */
+.install-banner {
+  position: fixed;
+  top: max(64px, calc(env(safe-area-inset-top) + 56px));
+  left: 50%;
+  transform: translateX(-50%) translateY(-10px);
+  z-index: 1100;
+  width: min(calc(100vw - 24px), 420px);
+  display: none;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 18px;
+  background: rgba(16, 24, 22, 0.88);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-md);
+  color: var(--text);
+}
+
+.install-banner.open {
+  display: flex;
+  transform: translateX(-50%) translateY(0);
+}
+
+.install-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.install-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.install-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #f6faf7;
+}
+
+.install-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.3;
+}
+
+/* ===========================
+   MOBILE & TABLET POLISH
+   =========================== */
+@media (max-width: 480px) {
+  .welcome-card {
+    padding: 20px 18px 18px;
+    border-radius: 24px;
+  }
+
+  .welcome-metric {
+    font-size: 42px;
+  }
+
+  .welcome-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .welcome-actions .btn,
+  .fab,
+  .btn-block {
+    min-height: 44px;
+  }
+
+  .welcome-status-pills {
+    justify-content: center;
+    gap: 12px;
+  }
+
+  .app-header {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  .weather-risk {
+    display: none;
+  }
+
+  .map-float-top {
+    top: 10px;
+    left: 56px;
+    right: 10px;
+    transform: none;
+    max-width: none;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+
+  .segmented button {
+    padding: 6px 10px;
+    font-size: 11.5px;
+  }
+
+  .map-legend {
+    left: 10px;
+    gap: 7px;
+    padding: 5px 10px;
+    font-size: 10.5px;
+  }
+
+  .map-fab-stack {
+    right: 10px;
+  }
+
+  .install-banner {
+    top: max(60px, calc(env(safe-area-inset-top) + 54px));
+    padding: 9px 10px;
+  }
+
+  .modal {
+    padding: 18px;
+    border-radius: 20px;
+  }
+}

@@ -70,15 +70,18 @@ function getWorstStatus(a, b) {
 }
 
 function buildTerrainMesh(nodes) {
-  const geom = new THREE.PlaneGeometry(WORLD_W * 1.45, WORLD_D * 1.45, 112, 112);
+  const geom = new THREE.PlaneGeometry(WORLD_W * 1.45, WORLD_D * 1.45, 96, 96);
   geom.rotateX(-Math.PI / 2);
 
   const pos = geom.attributes.position;
   const colors = [];
 
-  const cEdge = new THREE.Color(0x0d171b);
-  const cMid = new THREE.Color(0x889994);
-  const cHigh = new THREE.Color(0xd2ddd7);
+  // Clean, uncluttered atmospheric palette: deep slate valley -> soft forest moss -> cool slate ridge
+  const cValley = new THREE.Color(0x0d171b);
+  const cMossDark = new THREE.Color(0x182a20);
+  const cMoss = new THREE.Color(0x2d4d31);
+  const cRidge = new THREE.Color(0x3a4643);
+  const cPeak = new THREE.Color(0x4c5856);
   const tmp = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {
@@ -87,51 +90,41 @@ function buildTerrainMesh(nodes) {
     const lng = BOUNDS.minLng + (x / WORLD_W + 0.5) * (BOUNDS.maxLng - BOUNDS.minLng);
     const lat = BOUNDS.minLat + (0.5 - z / WORLD_D) * (BOUNDS.maxLat - BOUNDS.minLat);
 
-    // Smooth radial fade at far edges so the textured map melts into the misty horizon
+    // Smooth radial fade so edges dissolve seamlessly into the misty horizon
     const rx = x / (WORLD_W * 0.72);
     const rz = z / (WORLD_D * 0.72);
     const edgeDist = Math.sqrt(rx * rx + rz * rz);
-    const fade = Math.max(0, 1 - Math.max(0, edgeDist - 0.62) / 0.55);
+    const fade = Math.max(0, 1 - Math.max(0, edgeDist - 0.6) / 0.52);
 
     const meters = sampleElevationMeters(lat, lng, nodes);
-    const y = elevToY(meters) * (0.25 + 0.75 * fade);
+    const y = elevToY(meters) * (0.18 + 0.82 * fade);
     pos.setY(i, y);
 
     const t = Math.max(0, Math.min(1, (meters - 120) / 2300));
-    tmp.lerpColors(cMid, cHigh, t);
-    tmp.lerp(cEdge, (1 - fade) * 0.92);
+    if (edgeDist > 0.88) {
+      tmp.copy(cValley);
+    } else if (t < 0.28) {
+      tmp.lerpColors(cValley, cMossDark, t / 0.28);
+    } else if (t < 0.62) {
+      tmp.lerpColors(cMossDark, cMoss, (t - 0.28) / 0.34);
+    } else if (t < 0.85) {
+      tmp.lerpColors(cMoss, cRidge, (t - 0.62) / 0.23);
+    } else {
+      tmp.lerpColors(cRidge, cPeak, (t - 0.85) / 0.15);
+    }
+    tmp.lerp(cValley, (1 - fade) * 0.92);
     colors.push(tmp.r, tmp.g, tmp.b);
   }
 
   geom.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geom.computeVertexNormals();
 
-  const loader = new THREE.TextureLoader();
-  const mapTex = loader.load('./assets/map-texture.jpg?v=11');
-  mapTex.wrapS = THREE.MirroredRepeatWrapping;
-  mapTex.wrapT = THREE.MirroredRepeatWrapping;
-  mapTex.repeat.set(1.8, 1.8);
-  mapTex.anisotropy = 4;
-  mapTex.colorSpace = THREE.SRGBColorSpace;
-
   scene.add(new THREE.Mesh(
     geom,
     new THREE.MeshStandardMaterial({
-      map: mapTex,
       vertexColors: true,
-      roughness: 0.88,
-      metalness: 0.05
-    })
-  ));
-
-  // Delicate contour wireframe layered softly over the map texture
-  scene.add(new THREE.Mesh(
-    geom,
-    new THREE.MeshBasicMaterial({
-      color: 0xb7d4c0,
-      wireframe: true,
-      transparent: true,
-      opacity: 0.035
+      roughness: 0.94,
+      metalness: 0.02
     })
   ));
 }

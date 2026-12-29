@@ -1094,6 +1094,71 @@
     window.darjeeling3D?.init3D({ nodes, routes: bundledRouteFeatures });
   }
 
+  function initPWAInstall() {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js?v=12').catch(() => {});
+    }
+
+    const banner = document.getElementById('install-banner');
+    const sub = document.getElementById('install-subtitle');
+    const btnNow = document.getElementById('btn-install-now');
+    const btnDismiss = document.getElementById('btn-install-dismiss');
+    if (!banner || !btnNow || !btnDismiss) return;
+
+    const isStandalone =
+      window.matchMedia?.('(display-mode: standalone)').matches ||
+      window.navigator.standalone === true;
+    if (isStandalone) return;
+
+    const dismissedAt = Number(localStorage.getItem('pulse_install_dismissed_at') || 0);
+    if (Date.now() - dismissedAt < 7 * 24 * 60 * 60 * 1000) return;
+
+    let deferredPrompt = null;
+
+    btnDismiss.addEventListener('click', () => {
+      banner.classList.remove('open');
+      try { localStorage.setItem('pulse_install_dismissed_at', String(Date.now())); } catch {}
+    });
+
+    // Android, Chrome, Edge, Chromebook & Desktop native install prompt
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      if (sub) sub.textContent = 'Install for instant, full-screen traffic access.';
+      btnNow.style.display = 'inline-flex';
+      banner.classList.add('open');
+    });
+
+    btnNow.addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      try {
+        await deferredPrompt.userChoice;
+      } catch {}
+      deferredPrompt = null;
+      banner.classList.remove('open');
+    });
+
+    window.addEventListener('appinstalled', () => {
+      banner.classList.remove('open');
+      deferredPrompt = null;
+      showToast('PULSE installed on your device.');
+    });
+
+    // Apple iOS Safari guidance (iOS does not fire beforeinstallprompt)
+    const ua = navigator.userAgent || '';
+    const isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isSafari = /Safari/i.test(ua) && !/CriOS|FxiOS|OPiOS|EdgiOS/i.test(ua);
+    if (isIOS && isSafari) {
+      setTimeout(() => {
+        if (deferredPrompt) return;
+        if (sub) sub.textContent = 'Tap Share → Add to Home Screen to install.';
+        btnNow.style.display = 'none';
+        banner.classList.add('open');
+      }, 1200);
+    }
+  }
+
   function init() {
     loadCache();
     updateAuthUI();
@@ -1101,6 +1166,7 @@
     fetchWeather();
     bindEvents();
     loadRoadGeometries();
+    initPWAInstall();
 
     if (window.darjeeling3D) initWelcome3D();
     else window.addEventListener('load', initWelcome3D, { once: true });

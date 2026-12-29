@@ -6,6 +6,11 @@
   <title>Darjeeling Pulse — Live Traffic &amp; Jam Avoidance</title>
   <meta name="description" content="Real-time road traffic, jam avoidance, and live GPS reporting for Darjeeling, Ghoom, Kurseong, Mirik, and Siliguri." />
   <meta name="theme-color" content="#0d171b" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="PULSE" />
+  <meta name="format-detection" content="telephone=no" />
   <link rel="icon" type="image/png" href="./assets/pulse-logo-192.png" />
   <link rel="apple-touch-icon" href="./assets/pulse-logo.png" />
   <link rel="manifest" href="./manifest.json" />
@@ -17,7 +22,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 
-  <link rel="stylesheet" href="./styles.css?v=7" />
+  <link rel="stylesheet" href="./styles.css?v=12" />
 </head>
 <body class="state-welcome">
 
@@ -361,6 +366,17 @@
     </div>
   </div>
 
+  <!-- Smart Install Banner (Android, Chrome/Edge, Desktop, iOS Safari) -->
+  <div id="install-banner" class="install-banner" role="dialog" aria-label="Install PULSE app">
+    <img class="install-icon" src="./assets/pulse-logo-192.png" alt="PULSE" />
+    <div class="install-text">
+      <strong class="install-title">Install PULSE</strong>
+      <span id="install-subtitle" class="install-sub">Add to your device for fast, full-screen access.</span>
+    </div>
+    <button id="btn-install-now" class="btn btn-primary btn-sm" type="button">Install</button>
+    <button id="btn-install-dismiss" class="icon-close" type="button" aria-label="Dismiss install banner">✕</button>
+  </div>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script type="importmap">
@@ -371,8 +387,8 @@
       }
     }
   </script>
-  <script type="module" src="./firebase-sync.js?v=7"></script>
-  <script type="module" src="./terrain-3d.js?v=11"></script>
-  <script src="./app.js?v=7"></script>
+  <script type="module" src="./firebase-sync.js?v=12"></script>
+  <script type="module" src="./terrain-3d.js?v=12"></script>
+  <script src="./app.js?v=12"></script>
 </body>
 </html>
