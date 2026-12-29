@@ -491,6 +491,185 @@ function buildCapitalClockTower(nodes) {
   scene.add(tower);
 }
 
+function buildPeacePagoda(nodes) {
+  // Real coordinates of Darjeeling Japanese Peace Pagoda (Jalapahar ridge)
+  const lat = 27.0281;
+  const lng = 88.2584;
+  const p = geoToWorld(lat, lng);
+  const groundY = elevToY(sampleElevationMeters(lat, lng, nodes));
+
+  const pagoda = new THREE.Group();
+  pagoda.position.set(p.x, groundY - 0.1, p.z);
+  pagoda.scale.setScalar(0.72);
+  pagoda.rotation.y = Math.PI * 0.1;
+
+  const whiteMat = new THREE.MeshStandardMaterial({
+    color: 0xeef2f0,
+    roughness: 0.72,
+    metalness: 0.04
+  });
+  const railMat = new THREE.MeshStandardMaterial({
+    color: 0xdce3e0,
+    roughness: 0.8
+  });
+  const bronzeMat = new THREE.MeshStandardMaterial({
+    color: 0x4b3526,
+    roughness: 0.6,
+    metalness: 0.35
+  });
+  const goldMat = new THREE.MeshStandardMaterial({
+    color: 0xf4c34f,
+    roughness: 0.28,
+    metalness: 0.72,
+    emissive: 0x7c5008,
+    emissiveIntensity: 0.45
+  });
+  const lionMat = new THREE.MeshStandardMaterial({
+    color: 0xd7ccb1,
+    roughness: 0.75,
+    metalness: 0.05
+  });
+  const pineMat = new THREE.MeshStandardMaterial({
+    color: 0x1e3824,
+    roughness: 0.92
+  });
+
+  // Lower wide rectangular terrace wall
+  const lowerWall = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.7, 4.8), whiteMat);
+  lowerWall.position.y = 0.35;
+  pagoda.add(lowerWall);
+
+  // Lower balustrade rim
+  const lowerRim = new THREE.Mesh(new THREE.BoxGeometry(5.85, 0.16, 5.05), railMat);
+  lowerRim.position.y = 0.78;
+  pagoda.add(lowerRim);
+
+  // Tier 1 circular platform
+  const tier1 = new THREE.Mesh(new THREE.CylinderGeometry(2.75, 2.95, 0.85, 36), whiteMat);
+  tier1.position.y = 1.12;
+  pagoda.add(tier1);
+
+  const rail1 = new THREE.Mesh(new THREE.TorusGeometry(2.72, 0.09, 8, 36), railMat);
+  rail1.rotation.x = Math.PI / 2;
+  rail1.position.y = 1.62;
+  pagoda.add(rail1);
+
+  // Tier 2 circular platform
+  const tier2 = new THREE.Mesh(new THREE.CylinderGeometry(2.05, 2.2, 0.75, 36), whiteMat);
+  tier2.position.y = 1.92;
+  pagoda.add(tier2);
+
+  const rail2 = new THREE.Mesh(new THREE.TorusGeometry(2.02, 0.08, 8, 36), railMat);
+  rail2.rotation.x = Math.PI / 2;
+  rail2.position.y = 2.38;
+  pagoda.add(rail2);
+
+  // Symmetrical front ceremonial staircase
+  const stairs = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.25, 2.5), railMat);
+  stairs.position.set(0, 1.35, 2.15);
+  stairs.rotation.x = 0.48;
+  pagoda.add(stairs);
+
+  // Twin guardian lions flanking the stairs
+  [-0.78, 0.78].forEach((lx) => {
+    const ped = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.36, 0.36), railMat);
+    ped.position.set(lx, 1.12, 2.65);
+    pagoda.add(ped);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.36, 0.28), lionMat);
+    body.position.set(lx, 1.46, 2.65);
+    pagoda.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), lionMat);
+    head.position.set(lx, 1.72, 2.68);
+    pagoda.add(head);
+  });
+
+  // Dark carved-bronze relief band circling the dome base
+  const bronzeBand = new THREE.Mesh(new THREE.CylinderGeometry(1.62, 1.65, 0.72, 36), bronzeMat);
+  bronzeBand.position.y = 2.66;
+  pagoda.add(bronzeBand);
+
+  // Iconic white hemispherical dome (anda)
+  const dome = new THREE.Mesh(
+    new THREE.SphereGeometry(1.58, 36, 20, 0, Math.PI * 2, 0, Math.PI * 0.56),
+    whiteMat
+  );
+  dome.position.y = 2.95;
+  pagoda.add(dome);
+
+  // 4 recessed golden arched Buddha niches facing N/S/E/W
+  for (let i = 0; i < 4; i++) {
+    const ng = new THREE.Group();
+    ng.rotation.y = (i * Math.PI) / 2;
+
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.92, 0.2), whiteMat);
+    frame.position.set(0, 2.95, 1.52);
+    ng.add(frame);
+
+    const archTop = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.2, 16), whiteMat);
+    archTop.rotation.x = Math.PI / 2;
+    archTop.position.set(0, 3.41, 1.52);
+    ng.add(archTop);
+
+    const recess = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.76, 0.08), goldMat);
+    recess.position.set(0, 2.94, 1.61);
+    ng.add(recess);
+
+    const buddha = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), goldMat);
+    buddha.position.set(0, 2.86, 1.66);
+    ng.add(buddha);
+
+    pagoda.add(ng);
+  }
+
+  // Square harmika plinth above dome
+  const harmika = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.58, 0.95), whiteMat);
+  harmika.position.y = 4.62;
+  pagoda.add(harmika);
+
+  const harmikaCap = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.14, 1.16), railMat);
+  harmikaCap.position.y = 4.95;
+  pagoda.add(harmikaCap);
+
+  // Tiered umbrella spire (chattravali)
+  const spireCore = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.24, 1.9, 12), whiteMat);
+  spireCore.position.y = 5.95;
+  pagoda.add(spireCore);
+
+  [0.52, 0.46, 0.4, 0.34, 0.28].forEach((r, idx) => {
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.9, 0.1, 20), railMat);
+    disc.position.y = 5.25 + idx * 0.3;
+    pagoda.add(disc);
+  });
+
+  // Crowned golden finial
+  const finial = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.52, 12), goldMat);
+  finial.position.y = 7.05;
+  pagoda.add(finial);
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), goldMat);
+  orb.position.y = 7.36;
+  pagoda.add(orb);
+
+  // Soft warm glow illuminating the white dome & golden Buddha niches
+  const glow = new THREE.PointLight(0xffe199, 6.5, 9, 1.6);
+  glow.position.set(0, 3.6, 2.2);
+  pagoda.add(glow);
+
+  // Surrounding tall Himalayan dhupi (Cryptomeria) pines flanking the pagoda ridge
+  [
+    [-3.1, -1.8, 3.2],
+    [-2.4, -2.5, 2.7],
+    [2.9, -1.9, 3.0],
+    [3.5, -1.1, 2.5],
+    [-3.6, 0.4, 2.4]
+  ].forEach(([tx, tz, h]) => {
+    const tree = new THREE.Mesh(new THREE.ConeGeometry(0.68, h, 8), pineMat);
+    tree.position.set(tx, h / 2, tz);
+    pagoda.add(tree);
+  });
+
+  scene.add(pagoda);
+}
+
 function buildFogLayer(nodes) {
   while (fogGroup.children.length) fogGroup.remove(fogGroup.children[0]);
   const ghoom = nodes.find((n) => n.id === 'ghoom') || { lat: 27.0086, lng: 88.2471 };
@@ -681,6 +860,7 @@ function init3D({ nodes, routes }) {
 
   buildTerrainMesh(nodes || []);
   buildCapitalClockTower(nodes || []);
+  buildPeacePagoda(nodes || []);
   buildRadarMarker(nodes || []);
   buildFogLayer(nodes || []);
   updateRoadsAndPins(nodes || [], routes || []);
