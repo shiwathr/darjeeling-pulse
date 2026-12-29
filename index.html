@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 
-  <link rel="stylesheet" href="./styles.css?v=4" />
+  <link rel="stylesheet" href="./styles.css?v=5" />
 </head>
 <body class="state-welcome">
 
@@ -174,6 +174,16 @@
           <div id="corridor-list" class="corridor-list"></div>
         </div>
 
+        <!-- Active Travel Routes (with start & tentative arrival times, 5-day auto-delete) -->
+        <div class="drawer-section">
+          <div class="section-row">
+            <h3 class="section-label">Active Travel Routes</h3>
+            <button id="btn-open-trip" class="btn btn-primary btn-sm" type="button">+ Log Trip</button>
+          </div>
+          <div id="trips-list" class="corridor-list"></div>
+          <p style="margin:6px 0 0;font-size:10.5px;color:var(--text-faint);">Logged trips &amp; reports auto-delete after 5 days.</p>
+        </div>
+
         <!-- Filtered Live Updates -->
         <div class="drawer-section">
           <div class="section-row">
@@ -256,6 +266,71 @@
     </div>
   </div>
 
+  <!-- Log Travel Route Modal -->
+  <div id="trip-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="trip-modal-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="trip-modal-title" class="modal-title">Log Travel Route</h2>
+        <button id="btn-close-trip" class="icon-close" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <form id="trip-form">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="field">
+            <label for="trip-from">From</label>
+            <select id="trip-from" class="select" required></select>
+          </div>
+          <div class="field">
+            <label for="trip-to">To</label>
+            <select id="trip-to" class="select" required></select>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="field">
+            <label for="trip-start">Start Time</label>
+            <input id="trip-start" class="input" type="datetime-local" required />
+          </div>
+          <div class="field">
+            <label for="trip-end">Tentative End</label>
+            <input id="trip-end" class="input" type="datetime-local" required />
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Expected Road Condition</label>
+          <div class="status-grid">
+            <label class="status-opt">
+              <input type="radio" name="trip-status" value="smooth" checked />
+              <span class="opt-smooth" style="gap:6px;"><i class="dot smooth"></i>Clear</span>
+            </label>
+            <label class="status-opt">
+              <input type="radio" name="trip-status" value="slow" />
+              <span class="opt-slow" style="gap:6px;"><i class="dot slow"></i>Slow</span>
+            </label>
+            <label class="status-opt">
+              <input type="radio" name="trip-status" value="jam" />
+              <span class="opt-jam" style="gap:6px;"><i class="dot jam"></i>Heavy Jam</span>
+            </label>
+            <label class="status-opt">
+              <input type="radio" name="trip-status" value="blocked" />
+              <span class="opt-blocked" style="gap:6px;"><i class="dot blocked"></i>Blocked</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="trip-note">Route Note (Optional)</label>
+          <input id="trip-note" class="input" type="text" maxlength="160" placeholder="e.g., Taking Rohini Rd, leaving after school rush" />
+        </div>
+
+        <p style="margin:0 0 12px;font-size:11px;color:var(--text-faint);">Shared with fellow commuters · Automatically deleted after 5 days.</p>
+
+        <button type="submit" class="btn btn-primary btn-block btn-lg">Share Travel Route</button>
+      </form>
+    </div>
+  </div>
+
   <!-- Google Sign-In Modal -->
   <div id="auth-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
     <div class="modal" style="max-width:380px;">
@@ -264,7 +339,7 @@
         <button id="btn-close-auth" class="icon-close" type="button" aria-label="Close">✕</button>
       </div>
       <p class="auth-copy">
-        Sign in with Google to publish live road updates, confirm jams, and mark cleared roads for everyone in Darjeeling.
+        Sign in with Google to publish live road updates, log your travel route, and mark cleared roads for everyone in Darjeeling.
       </p>
       <button id="btn-google-signin" type="button" class="btn btn-google btn-block">
         <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
@@ -292,8 +367,8 @@
       }
     }
   </script>
-  <script type="module" src="./firebase-sync.js?v=4"></script>
-  <script type="module" src="./terrain-3d.js?v=4"></script>
-  <script src="./app.js?v=4"></script>
+  <script type="module" src="./firebase-sync.js?v=5"></script>
+  <script type="module" src="./terrain-3d.js?v=5"></script>
+  <script src="./app.js?v=5"></script>
 </body>
 </html>

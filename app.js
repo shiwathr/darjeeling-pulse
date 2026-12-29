@@ -35,16 +35,21 @@
     { id: 'town', name: 'Town Core Loop', route: 'Lebong ↔ Chowk ↔ Ghoom', nodeIds: ['lebong', 'chowk-bazaar', 'clubside', 'hill-cart-darj', 'ghoom'], baseMin: 35, bypass: 'Use HD Lama Rd / Gandhi Rd to skip Chowk Bazaar.' }
   ];
 
+  const TTL_DAYS_MS = 5 * 24 * 60 * 60 * 1000;
+
   let nodes = structuredClone(DEFAULT_NODES);
   let reports = [];
+  let trips = [];
   let bundledRouteFeatures = [];
   let roadGeomCache = {};
+  let segmentStats = {};
   let currentUser = null;
   let currentView = 'town';
   let statusFilter = 'all';
   let capturedGPS = null;
   let fogRiskHigh = false;
   let rainRiskHigh = false;
+  let rainRiskMid = false;
   let map = null;
   let mapInitialized = false;
   let routesLayer = null;
@@ -153,7 +158,7 @@
         est = node.id === 'ghoom' ? 'slow' : est;
         source = 'Fog risk';
       }
-      if (rainRiskHigh && ['tindharia', 'sonada', 'ghoom', 'kurseong'].includes(node.id)) {
+      if ((rainRiskHigh || rainRiskMid) && ['tindharia', 'sonada', 'ghoom', 'kurseong'].includes(node.id)) {
         if (est === 'smooth') est = 'slow';
         source = 'Wet road risk';
       }
@@ -163,18 +168,29 @@
     });
   }
 
+  function isFreshWithin5Days(item) {
+    const cutoff = Date.now() - TTL_DAYS_MS;
+    return (Number(item?.createdAt) || 0) >= cutoff;
+  }
+
   function loadCache() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return;
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed.reports)) reports = parsed.reports;
+      if (Array.isArray(parsed.reports)) reports = parsed.reports.filter(isFreshWithin5Days);
+      if (Array.isArray(parsed.trips)) trips = parsed.trips.filter(isFreshWithin5Days);
     } catch {}
   }
 
   function saveCache() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ reports: reports.slice(0, 40) }));
+      reports = reports.filter(isFreshWithin5Days);
+      trips = trips.filter(isFreshWithin5Days);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        reports: reports.slice(0, 40),
+        trips: trips.slice(0, 30)
+      }));
     } catch {}
   }
 
@@ -190,9 +206,14 @@
         const coords = ft?.geometry?.coordinates;
         if (key && Array.isArray(coords) && coords.length >= 2) {
           roadGeomCache[key] = coords.map(([lng, lat]) => [lat, lng]);
+          segmentStats[key] = {
+            distanceKm: Number(ft.properties.distance_km) || 0,
+            durationMin: Number(ft.properties.duration_min) || 0
+          };
         }
       });
       if (mapInitialized) renderMapOverlays();
+      renderCorridors();
       window.darjeeling3D?.update3D(nodes, bundledRouteFeatures);
     } catch (err) {
       console.warn('Road geometry load skipped:', err?.message || err);
@@ -334,9 +355,27 @@
       }
     }
 
-    const activeCount = reports.filter((r) => !r.resolved).length;
+    const activeCount = reports.filter((r) => !r.resolved).length + trips.filter((t) => (t.endTime || 0) >= Date.now() - 2 * 3600000).length;
     const badge = document.getElementById('drawer-count');
     if (badge) badge.textContent = activeCount;
+  }
+
+  function getCorridorMetrics(corridor) {
+    let distKm = 0;
+    let durMin = 0;
+    let hasStats = false;
+    for (let i = 0; i < corridor.nodeIds.length - 1; i++) {
+      const st = segmentStats[`${corridor.nodeIds[i]}__${corridor.nodeIds[i + 1]}`];
+      if (st && st.durationMin > 0) {
+        distKm += st.distanceKm;
+        durMin += st.durationMin;
+        hasStats = true;
+      }
+    }
+    return {
+      distanceKm: hasStats ? Math.round(distKm * 10) / 10 : null,
+      baseMin: hasStats ? Math.round(durMin) : corridor.baseMin
+    };
   }
 
   function renderCorridors() {
@@ -345,7 +384,9 @@
     el.innerHTML = CORRIDORS.map((c) => {
       const worst = getWorstStatus(c.nodeIds);
       const meta = STATUS_META[worst] || STATUS_META.smooth;
-      const eta = formatDuration(c.baseMin + meta.delayMin);
+      const metrics = getCorridorMetrics(c);
+      const eta = formatDuration(metrics.baseMin + meta.delayMin);
+      const distTxt = metrics.distanceKm ? `${metrics.distanceKm} km · ` : '';
       const delayTxt = meta.delayMin > 0 ? `+${meta.delayMin}m` : 'On time';
       return `
         <article class="corridor-card" data-corridor="${esc(c.id)}">
@@ -353,7 +394,7 @@
             <h3 class="corridor-name">${esc(c.name)}</h3>
             <span class="badge ${meta.badgeClass}">${esc(meta.label)}</span>
           </div>
-          <p class="corridor-meta"><strong>${esc(eta)}</strong> (${esc(delayTxt)}) · ${esc(c.bypass)}</p>
+          <p class="corridor-meta"><strong>${esc(eta)}</strong> (${esc(delayTxt)}) · ${esc(distTxt)}${esc(c.bypass)}</p>
         </article>
       `;
     }).join('');
@@ -367,6 +408,65 @@
           switchMapView('all', false);
           map.fitBounds(pts, { padding: [36, 36] });
           document.getElementById('info-drawer')?.classList.remove('open');
+        }
+      });
+    });
+  }
+
+  function formatTripClock(ts) {
+    if (!ts || Number.isNaN(ts)) return '--:--';
+    const d = new Date(ts);
+    const sameDay = d.toDateString() === new Date().toDateString();
+    const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return sameDay ? time : `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${time}`;
+  }
+
+  function formatDaysLeft(createdAt) {
+    const remainingMs = Math.max(0, (createdAt + TTL_DAYS_MS) - Date.now());
+    const days = Math.ceil(remainingMs / (24 * 60 * 60 * 1000));
+    return days <= 1 ? '<1d left' : `${days}d left`;
+  }
+
+  function renderTrips() {
+    const el = document.getElementById('trips-list');
+    if (!el) return;
+    const active = trips.filter(isFreshWithin5Days);
+    if (active.length === 0) {
+      el.innerHTML = '<div class="empty-state" style="padding:14px;border:1px dashed var(--border-strong);border-radius:12px;">No travel routes logged yet. Share your start &amp; tentative arrival time to help others pass smoothly.</div>';
+      return;
+    }
+
+    el.innerHTML = active.map((t) => {
+      const meta = STATUS_META[t.status] || STATUS_META.smooth;
+      const durMin = Math.max(1, Math.round(((t.endTime || 0) - (t.startTime || 0)) / 60000));
+      const canDelete = currentUser?.uid && t.authorUid === currentUser.uid && t.docId;
+      return `
+        <article class="corridor-card" style="cursor:default;">
+          <div class="corridor-top">
+            <h3 class="corridor-name">${esc(t.fromName)} → ${esc(t.toName)}</h3>
+            <span class="badge ${meta.badgeClass}">${esc(meta.label)}</span>
+          </div>
+          <p class="corridor-meta">
+            <strong>${esc(formatTripClock(t.startTime))}</strong> → <strong>${esc(formatTripClock(t.endTime))}</strong> · ${esc(formatDuration(durMin))}
+          </p>
+          ${t.note ? `<p class="corridor-meta" style="color:var(--text);">${esc(t.note)}</p>` : ''}
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:10.5px;color:var(--text-faint);">
+            <span>${esc(t.authorName || 'Traveler')} · Auto-deletes (${esc(formatDaysLeft(t.createdAt || Date.now()))})</span>
+            ${canDelete ? `<button class="link-btn" style="color:var(--blocked);" type="button" data-del-trip="${esc(t.docId)}">Delete</button>` : ''}
+          </div>
+        </article>
+      `;
+    }).join('');
+
+    el.querySelectorAll('[data-del-trip]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const docId = btn.dataset.delTrip;
+        if (!window.darjeelingFirebase || !docId) return;
+        try {
+          await window.darjeelingFirebase.deleteTripLog(docId);
+          showToast('Trip removed.');
+        } catch (err) {
+          handleAuthError(err);
         }
       });
     });
@@ -465,6 +565,7 @@
     applySmartEstimates();
     renderSummary();
     renderCorridors();
+    renderTrips();
     renderFeed();
     renderMapOverlays();
     window.darjeeling3D?.update3D(nodes, bundledRouteFeatures);
@@ -472,9 +573,12 @@
 
   async function fetchWeather() {
     try {
-      const res = await fetch('https://api.open-meteo.com/v1/forecast?latitude=27.041&longitude=88.266&current=temperature_2m,relative_humidity_2m,precipitation,weather_code');
-      if (!res.ok) return;
-      const data = await res.json();
+      const [darjRes, kursRes] = await Promise.all([
+        fetch('https://api.open-meteo.com/v1/forecast?latitude=27.041&longitude=88.266&current=temperature_2m,relative_humidity_2m,precipitation,weather_code'),
+        fetch('https://api.open-meteo.com/v1/forecast?latitude=26.882&longitude=88.279&current=precipitation,weather_code').catch(() => null)
+      ]);
+      if (!darjRes.ok) return;
+      const data = await darjRes.json();
       const c = data.current || {};
       const temp = typeof c.temperature_2m === 'number' ? `${Math.round(c.temperature_2m)}°C` : '--°C';
       const rain = Number(c.precipitation) || 0;
@@ -483,6 +587,12 @@
 
       rainRiskHigh = rain > 0.5 || (code >= 51 && code <= 99);
       fogRiskHigh = !rainRiskHigh && (hum >= 86 || code === 45 || code === 48);
+
+      if (kursRes && kursRes.ok) {
+        const kd = await kursRes.json();
+        const kc = kd.current || {};
+        rainRiskMid = (Number(kc.precipitation) || 0) > 0.5 || ((Number(kc.weather_code) || 0) >= 51 && (Number(kc.weather_code) || 0) <= 99);
+      }
 
       const icon = rainRiskHigh ? '🌧' : fogRiskHigh ? '🌫' : '🌤';
       const riskText = rainRiskHigh ? 'Wet' : fogRiskHigh ? 'Fog Risk' : 'Clear';
@@ -811,9 +921,107 @@
       }
     });
 
+    // Travel Route Logging Modal
+    const toLocalInput = (ms) => {
+      const d = new Date(ms);
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    };
+
+    const suggestTripEnd = () => {
+      const fromNode = nodes.find((n) => n.id === document.getElementById('trip-from')?.value);
+      const toNode = nodes.find((n) => n.id === document.getElementById('trip-to')?.value);
+      const startVal = document.getElementById('trip-start')?.value;
+      const startMs = startVal ? new Date(startVal).getTime() : Date.now();
+      if (!fromNode || !toNode || Number.isNaN(startMs)) return;
+      const airKm = haversineKm(fromNode.lat, fromNode.lng, toNode.lat, toNode.lng);
+      const hillMin = Math.max(15, Math.round(airKm * 3.8));
+      const worst = getWorstStatus([fromNode.id, toNode.id]);
+      const delay = STATUS_META[worst]?.delayMin || 0;
+      const endInput = document.getElementById('trip-end');
+      if (endInput) endInput.value = toLocalInput(startMs + (hillMin + delay) * 60000);
+    };
+
+    document.getElementById('btn-open-trip')?.addEventListener('click', () => {
+      const fromSel = document.getElementById('trip-from');
+      const toSel = document.getElementById('trip-to');
+      const opts = nodes.map((n) => `<option value="${esc(n.id)}">${esc(n.name)}</option>`).join('');
+      if (fromSel) { fromSel.innerHTML = opts; fromSel.value = 'siliguri'; }
+      if (toSel) { toSel.innerHTML = opts; toSel.value = 'hill-cart-darj'; }
+      const startEl = document.getElementById('trip-start');
+      if (startEl) startEl.value = toLocalInput(Date.now());
+      suggestTripEnd();
+      document.getElementById('trip-note').value = '';
+      document.getElementById('trip-modal')?.classList.add('open');
+    });
+
+    document.getElementById('btn-close-trip')?.addEventListener('click', () => {
+      document.getElementById('trip-modal')?.classList.remove('open');
+    });
+    document.getElementById('trip-from')?.addEventListener('change', suggestTripEnd);
+    document.getElementById('trip-to')?.addEventListener('change', suggestTripEnd);
+    document.getElementById('trip-start')?.addEventListener('change', suggestTripEnd);
+
+    document.getElementById('trip-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fromNode = nodes.find((n) => n.id === document.getElementById('trip-from').value);
+      const toNode = nodes.find((n) => n.id === document.getElementById('trip-to').value);
+      if (!fromNode || !toNode || fromNode.id === toNode.id) {
+        showToast('Pick two different junctions.');
+        return;
+      }
+      const startTime = new Date(document.getElementById('trip-start').value).getTime();
+      const endTime = new Date(document.getElementById('trip-end').value).getTime();
+      if (Number.isNaN(startTime) || Number.isNaN(endTime) || endTime <= startTime) {
+        showToast('Tentative end time must be after start time.');
+        return;
+      }
+      if (endTime - startTime > 24 * 60 * 60 * 1000) {
+        showToast('Trip duration must be 24 hours or less.');
+        return;
+      }
+      const status = document.querySelector('input[name="trip-status"]:checked')?.value || 'smooth';
+      const note = document.getElementById('trip-note').value.trim();
+
+      const payload = {
+        fromId: fromNode.id,
+        fromName: fromNode.name,
+        toId: toNode.id,
+        toName: toNode.name,
+        startTime,
+        endTime,
+        status,
+        note
+      };
+
+      if (window.darjeelingFirebase) {
+        try {
+          await window.darjeelingFirebase.saveTripLog(payload);
+          document.getElementById('trip-modal')?.classList.remove('open');
+          showToast('Travel route shared (auto-deletes in 5 days).');
+          return;
+        } catch (err) {
+          handleAuthError(err);
+          return;
+        }
+      }
+
+      trips.unshift({
+        id: Date.now(),
+        ...payload,
+        authorName: currentUser?.name || 'Traveler',
+        createdAt: Date.now()
+      });
+      saveCache();
+      document.getElementById('trip-modal')?.classList.remove('open');
+      renderAll();
+      showToast('Travel route logged (auto-deletes in 5 days).');
+    });
+
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         document.getElementById('report-modal').classList.remove('open');
+        document.getElementById('trip-modal')?.classList.remove('open');
         document.getElementById('auth-modal').classList.remove('open');
         drawer.classList.remove('open');
       }
@@ -826,6 +1034,7 @@
       onAuthChange: (user) => {
         currentUser = user ? { uid: user.uid, name: user.displayName || 'Contributor', email: user.email || '' } : null;
         updateAuthUI();
+        renderTrips();
       },
       onJunctions: (cloudNodes) => {
         if (!Array.isArray(cloudNodes)) return;
@@ -853,6 +1062,14 @@
           resolved: Boolean(r.resolved),
           lat: r.lat,
           lng: r.lng
+        }));
+        renderAll();
+      },
+      onTrips: (cloudTrips) => {
+        if (!Array.isArray(cloudTrips)) return;
+        trips = cloudTrips.map((t) => ({
+          ...t,
+          createdAt: t.createdAt || Date.now()
         }));
         renderAll();
       }

@@ -32,12 +32,33 @@
         "authorName": { "type": "string", "maxLength": 60 },
         "authorUid": { "type": "string", "maxLength": 128 },
         "createdAt": { "type": "number" },
+        "expiresAt": { "type": "string", "description": "Firestore Timestamp set to 5 days after creation for automatic TTL deletion." },
         "votes": { "type": "number" },
         "resolved": { "type": "boolean" },
         "lat": { "type": "number" },
         "lng": { "type": "number" }
       },
       "required": ["nodeId", "nodeName", "status", "hazard", "note", "authorName", "authorUid", "createdAt", "votes", "resolved"]
+    },
+    "TripLog": {
+      "title": "TripLog",
+      "description": "A traveler-logged route with start time, tentative arrival time, road status, and automatic 5-day expiry.",
+      "type": "object",
+      "properties": {
+        "fromId": { "type": "string", "maxLength": 80, "pattern": "^[a-z0-9-]+$" },
+        "fromName": { "type": "string", "maxLength": 80 },
+        "toId": { "type": "string", "maxLength": 80, "pattern": "^[a-z0-9-]+$" },
+        "toName": { "type": "string", "maxLength": 80 },
+        "startTime": { "type": "number" },
+        "endTime": { "type": "number" },
+        "status": { "type": "string", "enum": ["smooth", "slow", "jam", "blocked"] },
+        "note": { "type": "string", "maxLength": 160 },
+        "authorName": { "type": "string", "maxLength": 60 },
+        "authorUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "number" },
+        "expiresAt": { "type": "string", "description": "Firestore Timestamp set to 5 days after creation for automatic TTL deletion." }
+      },
+      "required": ["fromId", "fromName", "toId", "toName", "startTime", "endTime", "status", "note", "authorName", "authorUid", "createdAt", "expiresAt"]
     }
   },
   "firestore": {
@@ -47,7 +68,11 @@
     },
     "/reports/{reportId}": {
       "schema": "TrafficReport",
-      "description": "Live traffic updates submitted by authenticated Google Sign-In contributors."
+      "description": "Live traffic updates submitted by authenticated Google Sign-In contributors (auto-deleted after 5 days)."
+    },
+    "/trips/{tripId}": {
+      "schema": "TripLog",
+      "description": "Traveler-submitted route schedules with start and tentative end timestamps (auto-deleted after 5 days)."
     }
   }
 }

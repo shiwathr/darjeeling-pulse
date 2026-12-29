@@ -13,12 +13,16 @@ import {
   setDoc,
   addDoc,
   updateDoc,
+  deleteDoc,
   increment,
   onSnapshot,
   query,
   orderBy,
-  limit
+  limit,
+  Timestamp
 } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+
+const TTL_DAYS_MS = 5 * 24 * 60 * 60 * 1000;
 
 // Normalize 127.0.0.1 to localhost for Firebase Auth popup compatibility
 const standaloneUrl = new URL(window.location.href);
@@ -80,11 +84,22 @@ async function initFirebase(callbacks = {}) {
   }
 }
 
+let unsubTrips = null;
+
+function isNotExpired(item) {
+  const cutoff = Date.now() - TTL_DAYS_MS;
+  if (item.expiresAt && typeof item.expiresAt.toMillis === 'function') {
+    return item.expiresAt.toMillis() > Date.now();
+  }
+  return (Number(item.createdAt) || 0) >= cutoff;
+}
+
 function subscribePublicData(callbacks) {
   if (!db) return;
 
   unsubJunctions?.();
   unsubReports?.();
+  unsubTrips?.();
 
   unsubJunctions = onSnapshot(
     collection(db, 'junctions'),
@@ -108,12 +123,36 @@ function subscribePublicData(callbacks) {
     reportsQuery,
     (snap) => {
       const items = [];
-      snap.forEach((d) => items.push({ docId: d.id, ...d.data() }));
+      snap.forEach((d) => {
+        const data = { docId: d.id, ...d.data() };
+        if (isNotExpired(data)) items.push(data);
+      });
       callbacks.onReports?.(items);
     },
     (err) => {
       console.warn('Reports listener error:', err.message);
       try { handleFirestoreError(err, 'list', 'reports'); } catch {}
+    }
+  );
+
+  const tripsQuery = query(
+    collection(db, 'trips'),
+    orderBy('createdAt', 'desc'),
+    limit(40)
+  );
+  unsubTrips = onSnapshot(
+    tripsQuery,
+    (snap) => {
+      const items = [];
+      snap.forEach((d) => {
+        const data = { docId: d.id, ...d.data() };
+        if (isNotExpired(data)) items.push(data);
+      });
+      callbacks.onTrips?.(items);
+    },
+    (err) => {
+      console.warn('Trips listener error:', err.message);
+      try { handleFirestoreError(err, 'list', 'trips'); } catch {}
     }
   );
 }
@@ -200,6 +239,7 @@ async function saveReportAndJunction(reportPayload, junctionPayload) {
     authorName: String(user.displayName || 'Contributor').slice(0, 60),
     authorUid: user.uid,
     createdAt: now,
+    expiresAt: Timestamp.fromMillis(now + TTL_DAYS_MS),
     votes: 1,
     resolved: false
   };
@@ -279,6 +319,43 @@ async function toggleResolveReport(docId, nextResolved, nodeId) {
   }
 }
 
+async function saveTripLog(tripPayload) {
+  if (!db) throw new Error('Database not ready.');
+  const user = await ensureSignedIn();
+  const now = Math.floor(Date.now());
+  const data = {
+    fromId: String(tripPayload.fromId).slice(0, 80),
+    fromName: String(tripPayload.fromName).slice(0, 80),
+    toId: String(tripPayload.toId).slice(0, 80),
+    toName: String(tripPayload.toName).slice(0, 80),
+    startTime: Math.floor(Number(tripPayload.startTime)),
+    endTime: Math.floor(Number(tripPayload.endTime)),
+    status: tripPayload.status,
+    note: String(tripPayload.note || '').slice(0, 160),
+    authorName: String(user.displayName || 'Traveler').slice(0, 60),
+    authorUid: user.uid,
+    createdAt: now,
+    expiresAt: Timestamp.fromMillis(now + TTL_DAYS_MS)
+  };
+
+  try {
+    const ref = await addDoc(collection(db, 'trips'), data);
+    return { docId: ref.id, ...data };
+  } catch (err) {
+    handleFirestoreError(err, 'create', 'trips');
+  }
+}
+
+async function deleteTripLog(docId) {
+  if (!db || !docId) return;
+  await ensureSignedIn();
+  try {
+    await deleteDoc(doc(db, 'trips', docId));
+  } catch (err) {
+    handleFirestoreError(err, 'delete', `trips/${docId}`);
+  }
+}
+
 window.darjeelingFirebase = {
   initFirebase,
   signInWithGoogle,
@@ -286,6 +363,8 @@ window.darjeelingFirebase = {
   getCurrentUser,
   ensureSignedIn,
   saveReportAndJunction,
+  saveTripLog,
+  deleteTripLog,
   addJunction,
   confirmReport,
   toggleResolveReport
