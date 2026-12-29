@@ -147,23 +147,23 @@
 
     const osmStandard = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 18,
-      attribution: '&copy; OpenStreetMap contributors'
+      attribution: '© OpenStreetMap'
     });
     const openTopo = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
       maxZoom: 17,
-      attribution: '&copy; OpenStreetMap, &copy; OpenTopoMap'
+      attribution: '© OpenStreetMap, OpenTopoMap'
     });
     const hotOsm = L.tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', {
       maxZoom: 19,
-      attribution: '&copy; OpenStreetMap, HOT'
+      attribution: '© OpenStreetMap'
     });
 
     osmStandard.addTo(map);
     L.control.layers(
       {
-        'Street (OSM)': osmStandard,
-        'Terrain (OpenTopoMap)': openTopo,
-        'Humanitarian (HOT)': hotOsm
+        'Street Map': osmStandard,
+        'Terrain Map': openTopo,
+        'High-Contrast': hotOsm
       },
       null,
       { position: 'topleft' }
@@ -760,7 +760,6 @@
     document.getElementById('detail-name').textContent = node.name;
     document.getElementById('detail-meta').textContent = `${node.elevation ? node.elevation + ' m · ' : ''}${node.reporters || 1} people reporting`;
     document.getElementById('detail-alt').textContent = node.alt || 'No alternative route noted yet.';
-    document.getElementById('btn-detail-osm').href = `https://www.openstreetmap.org/?mlat=${node.lat}&mlon=${node.lng}#map=15/${node.lat}/${node.lng}`;
     document.getElementById('btn-detail-report').onclick = () => openReportModal(node.id);
     document.getElementById('node-detail').classList.add('open');
   }

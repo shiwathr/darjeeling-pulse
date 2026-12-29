@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
-  <title>Darjeeling Pulse — Open-Source Traffic Tracker &amp; Contributor</title>
-  <meta name="description" content="Community-powered, 100% open-source traffic tracker for Darjeeling town, NH-110, Kurseong, Mirik, and Siliguri using OpenStreetMap, OpenTopoMap, Open-Meteo, and OSRM." />
+  <title>Darjeeling Pulse — Live Traffic Tracker &amp; Contributor</title>
+  <meta name="description" content="Community-powered live traffic, fog, and road condition tracker for Darjeeling town, NH-110, Kurseong, Mirik, and Siliguri." />
   <meta name="theme-color" content="#14532d" />
   <link rel="manifest" href="./manifest.json" />
 
@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 
-  <!-- Leaflet (MIT License) -->
+  <!-- Map Engine -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 
@@ -26,7 +26,7 @@
         <span class="brand-mark" aria-hidden="true">D</span>
         <div>
           <h1 class="brand-title">Darjeeling Pulse</h1>
-          <span class="brand-subtitle">Open-source hill traffic &amp; community reports</span>
+          <span class="brand-subtitle">Live hill traffic &amp; community reports</span>
         </div>
       </div>
 
@@ -43,7 +43,7 @@
       <div class="container" style="display:flex;gap:4px;">
         <button class="nav-tab active" data-tab="map" type="button">Live Map &amp; Feed</button>
         <button class="nav-tab" data-tab="contribute" type="button">Contribute &amp; Leaderboard</button>
-        <button class="nav-tab" data-tab="opensource" type="button">Open Source &amp; Data</button>
+        <button class="nav-tab" data-tab="opensource" type="button">Data &amp; Export</button>
       </div>
     </nav>
   </header>
@@ -60,7 +60,7 @@
           <span class="stat-item"><strong id="stat-reports" class="stat-total">0</strong>confirmations</span>
         </div>
 
-        <div class="weather-chip" title="Live weather from Open-Meteo (free open-source API)">
+        <div class="weather-chip" title="Live Darjeeling weather &amp; fog risk">
           <span id="weather-icon" aria-hidden="true">🌤</span>
           <strong id="weather-temp">--°C</strong>
           <span id="weather-risk" class="weather-risk risk-clear">Loading...</span>
@@ -85,7 +85,7 @@
         </div>
 
         <div id="map-wrapper" class="map-wrapper">
-          <div id="map" role="application" aria-label="Interactive OpenStreetMap traffic map of Darjeeling"></div>
+          <div id="map" role="application" aria-label="Interactive traffic map of Darjeeling"></div>
 
           <button id="btn-exit-fullscreen" class="btn btn-dark exit-fullscreen-btn" type="button">✕ Exit</button>
 
@@ -109,9 +109,8 @@
               <span class="detail-alt-label">Alternative Route / Hill Note</span>
               <span id="detail-alt">--</span>
             </div>
-            <div class="detail-actions">
+            <div class="detail-actions" style="grid-template-columns:1fr;">
               <button id="btn-detail-report" class="btn btn-primary btn-block" type="button">Update Status</button>
-              <a id="btn-detail-osm" class="btn btn-ghost" href="https://www.openstreetmap.org" target="_blank" rel="noopener noreferrer" title="Open in OpenStreetMap">OSM ↗</a>
             </div>
           </aside>
         </div>
@@ -145,7 +144,7 @@
         <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;">
           <div>
             <h2 class="card-title" style="font-size:15px;">Multi-Elevation Weather &amp; Fog Watch</h2>
-            <p style="margin:3px 0 0;font-size:12px;color:var(--text-muted);">Live readings from Open-Meteo across the Darjeeling hill gradient.</p>
+            <p style="margin:3px 0 0;font-size:12px;color:var(--text-muted);">Live readings across the Darjeeling hill gradient.</p>
           </div>
           <button id="btn-refresh-weather" class="btn btn-soft btn-sm" type="button">Refresh Weather</button>
         </div>
@@ -208,12 +207,12 @@
       </div>
     </section>
 
-    <!-- TAB 3: OPEN SOURCE & DATA -->
-    <section id="tab-opensource" class="tab-panel stack-md" aria-label="Open source resources and data export">
+    <!-- TAB 3: DATA & EXPORT -->
+    <section id="tab-opensource" class="tab-panel stack-md" aria-label="Data export and contribution guide">
       <div class="card card-pad">
-        <h2 class="card-title" style="font-size:15px;margin-bottom:4px;">Export Open Traffic Dataset</h2>
+        <h2 class="card-title" style="font-size:15px;margin-bottom:4px;">Export Traffic Dataset</h2>
         <p style="margin:0 0 14px;font-size:12px;color:var(--text-muted);line-height:1.45;">
-          All junction coordinates and community traffic reports can be exported freely in open formats for QGIS, geojson.io, research, or GitHub Pull Requests.
+          Download junction coordinates and community traffic reports in standard formats for mapping, research, or backup.
         </p>
         <div style="display:flex;flex-wrap:wrap;gap:8px;">
           <button id="btn-export-geojson" class="btn btn-primary" type="button">Download GeoJSON</button>
@@ -224,27 +223,19 @@
         </div>
       </div>
 
-      <div class="card">
-        <div class="card-header">
-          <h2 class="card-title" style="font-size:15px;">Open Source Stack (Zero API Keys Required)</h2>
-        </div>
-        <div id="os-resources-list"></div>
-      </div>
-
       <div class="card card-pad">
         <h2 class="card-title" style="font-size:15px;margin-bottom:6px;">How to Contribute</h2>
         <ol style="margin:0;padding-left:18px;font-size:13px;color:var(--text-muted);line-height:1.65;">
-          <li>Submit real-time traffic, fog, landslide, or DHR toy-train crossing updates from the <strong>Live Map</strong> tab.</li>
+          <li>Submit real-time traffic, fog, landslide, or DHR toy-train crossing updates from the <strong>Live Map</strong> tab or tap <strong>📍 Report at GPS</strong>.</li>
           <li>Confirm accurate updates with <strong>👍</strong> or mark cleared jams as <strong>Resolved</strong> to keep ETAs reliable.</li>
-          <li>Add missing junctions on the <strong>Contribute</strong> tab, export <code>darjeeling-traffic.geojson</code>, and submit a PR to <code>data/nodes.geojson</code>.</li>
-          <li>Host your own fork free on GitHub Pages, Cloudflare Pages, Netlify, or Vercel — no backend or paid keys required.</li>
+          <li>Add missing junctions on the <strong>Contribute</strong> tab so everyone on the road sees them.</li>
         </ol>
       </div>
     </section>
   </main>
 
   <footer class="footer">
-    Darjeeling Pulse · MIT License · Maps © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> &amp; <a href="https://opentopomap.org" target="_blank" rel="noopener noreferrer">OpenTopoMap</a> · Weather by <a href="https://open-meteo.com" target="_blank" rel="noopener noreferrer">Open-Meteo</a> · Routing by <a href="https://project-osrm.org" target="_blank" rel="noopener noreferrer">OSRM</a>
+    Darjeeling Pulse · Community Traffic &amp; Road Condition Tracker
   </footer>
 
   <!-- Report Modal -->
