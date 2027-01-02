@@ -26,6 +26,7 @@ jobs:
           jq empty manifest.json
           jq empty package.json
           jq empty firebase-blueprint.json
+          jq empty data/buildings.json
           jq empty data/nodes.geojson
           jq empty data/routes.geojson
 

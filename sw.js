@@ -1,4 +1,4 @@
-const CACHE_NAME = 'darjeeling-pulse-shell-v17';
+const CACHE_NAME = 'darjeeling-pulse-shell-v18';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -8,6 +8,9 @@ const STATIC_ASSETS = [
   './terrain-3d.js?v=17',
   './firebase-applet-config.json',
   './about.html',
+  './buildings.html',
+  './buildings.js?v=18',
+  './data/buildings.json',
   './manifest.json',
   './assets/pulse-logo-192.png',
   './assets/pulse-logo.png',
