@@ -78,6 +78,11 @@
     return a;
   }
 
+  function formatDate(iso) {
+    return new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-IN',
+      { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  }
+
   function card(l) {
     const node = el('article', 'listing');
     node.append(el('p', 'place', [l.area, l.type].filter(Boolean).join(' · ')));
@@ -85,8 +90,10 @@
     node.append(el('p', 'price', formatPrice(l.priceInr)));
     if (l.details) node.append(el('p', 'details', l.details));
     if (l.seller) node.append(el('p', 'seller', `Listed by ${l.seller}`));
-    node.append(el('p', isStale(l.checkedOn) ? 'checked stale' : 'checked',
-      `${l.checkedOn ? `Last checked ${l.checkedOn}` : 'Not checked yet'}${isStale(l.checkedOn) ? ' · may be sold' : ''}`));
+    node.append(el('p', '', l.postedOn ? `Advertised ${formatDate(l.postedOn)}` : 'Advert date not shown'));
+    const stale = isStale(l.checkedOn);
+    node.append(el('p', stale ? 'stale' : '',
+      `Advert last seen online ${formatDate(l.checkedOn)}${stale ? ' · may be sold' : ''}`));
 
     const actions = el('div', 'actions');
     const phone = publicPhone(l);
