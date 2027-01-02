@@ -111,3 +111,26 @@ test('No obvious hardcoded secrets or private keys in repository', () => {
     assert.doesNotMatch(content, /FIREBASE_TOKEN\s*=/);
   }
 });
+
+test('Building listings: data is complete and sourced, and private phones stay hidden', () => {
+  const b = require('../buildings.js');
+  const { listings } = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/buildings.json'), 'utf8'));
+  for (const l of listings) {
+    assert.ok(l.title && l.area, 'title and area are required');
+    assert.ok(b.TYPES.includes(l.type), `${l.title}: unknown type`);
+    assert.ok(b.safeUrl(l.sourceUrl), `${l.title}: sourceUrl is required`);
+    if (l.photoUrl) assert.match(l.photoUrl, /^https:\/\//, `${l.title}: photo must use https`);
+    assert.match(l.checkedOn, /^\d{4}-\d{2}-\d{2}$/);
+    // The JSON file is public, so a private number must not be in it at all
+    if (l.phone) assert.ok(b.publicPhone(l), `${l.title}: phone needs a valid number and phoneBasis`);
+  }
+  assert.equal(b.publicPhone({ phone: '90000 00000' }), null);
+  assert.equal(b.publicPhone({ phone: '090000 00000', phoneBasis: 'business' }), '+919000000000');
+  assert.equal(b.safeUrl('javascript:alert(1)'), null);
+  assert.equal(b.formatPrice(12500000), '₹1.25 crore');
+  assert.equal(b.formatPrice(null), 'Price on request');
+  assert.equal(b.isStale('2026-01-01', Date.parse('2026-01-20')), false);
+  assert.equal(b.isStale('2026-01-01', Date.parse('2026-03-01')), true);
+  const rows = [{ title: 'A', area: 'Ghoom', type: 'house', priceInr: 9e6 }, { title: 'B', area: 'Mirik', type: 'flat' }];
+  assert.deepEqual(b.filterListings(rows, { maxPrice: 1e7 }).map((r) => r.title), ['A']);
+});
