@@ -119,6 +119,7 @@ test('Building listings: data is complete and sourced, and private phones stay h
     assert.ok(l.title && l.area, 'title and area are required');
     assert.ok(b.TYPES.includes(l.type), `${l.title}: unknown type`);
     assert.ok(b.safeUrl(l.sourceUrl), `${l.title}: sourceUrl is required`);
+    if (l.photoUrl) assert.match(l.photoUrl, /^https:\/\//, `${l.title}: photo must use https`);
     assert.match(l.checkedOn, /^\d{4}-\d{2}-\d{2}$/);
     // The JSON file is public, so a private number must not be in it at all
     if (l.phone) assert.ok(b.publicPhone(l), `${l.title}: phone needs a valid number and phoneBasis`);

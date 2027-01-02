@@ -83,8 +83,28 @@
       { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
   }
 
+  // Photos load from the advertiser's own site and are not copied here
+  function photo(l) {
+    const figure = el('figure', 'photo');
+    const missing = () => figure.replaceChildren(el('span', 'no-photo', 'No building photo yet'));
+    const url = safeUrl(l.photoUrl);
+    if (!url) {
+      missing();
+      return figure;
+    }
+    const img = document.createElement('img');
+    img.alt = `Advert photo: ${l.title}`;
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.addEventListener('error', missing);
+    img.src = url;
+    figure.append(img, el('figcaption', '', `Photo: ${l.sourceName}`));
+    return figure;
+  }
+
   function card(l) {
     const node = el('article', 'listing');
+    node.append(photo(l));
     node.append(el('p', 'place', [l.area, l.type].filter(Boolean).join(' · ')));
     node.append(el('h2', '', l.title));
     node.append(el('p', 'price', formatPrice(l.priceInr)));
